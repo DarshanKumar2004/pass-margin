@@ -12,7 +12,11 @@ Serve this folder and open it:
 npx http-server .
 ```
 
-Start with a CubeSat you are planning (altitude and inclination), pick a known satellite, or paste a two-line element set. Known satellites are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite. Your location and settings stay in your browser.
+Start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number, or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite.
+
+Set your station with a city, a grid square, coordinates or your browser's location. The city list ships with the page, and your location and settings stay in your browser.
+
+For a real satellite the page counts down to the next pass you can hear. During a pass it shows where to point the antenna, updated every second. Any upcoming pass can be saved as a calendar event.
 
 ## Use the library
 
@@ -32,6 +36,8 @@ plan(orbit, setup, { hours: 48 });      // passes, with seconds heard and margin
 upgrades(orbit, setup, { hours: 48 });  // one change at a time, best first
 ```
 
+`readPlace(text)` reads coordinates or a grid square, and `passEvent({ rise, set, title, text })` returns a calendar file.
+
 `readOrbit(text)` takes a two-line element set, CelesTrak CSV, or OMM JSON.
 
 ## What the numbers rest on
@@ -43,6 +49,7 @@ upgrades(orbit, setup, { hours: 48 });  // one change at a time, best first
 | LoRa limits | Semtech SX1276 datasheet |
 | FSK and PSK limits | Typical textbook Eb/N0, plus 2 dB for a real receiver |
 | FM voice limit | A handheld with -121 dBm sensitivity |
+| Cities | [Natural Earth](https://www.naturalearthdata.com), public domain |
 | Antenna gains, listed satellite powers | Typical values and estimates |
 
 Fading, terrain, rain and the ionosphere are left out. It has not been checked against a recorded pass yet. If you have signal reports from a real pass, an issue with them would help.

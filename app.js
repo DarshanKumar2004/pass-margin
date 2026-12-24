@@ -1,4 +1,6 @@
-import { ANTENNAS, PLACES, MODE_NAMES, readOrbit, plannedOrbit, plan, runPass, upgrades } from './src/index.js';
+import { ANTENNAS, PLACES, MODE_NAMES, readOrbit, plannedOrbit, plan, runPass, upgrades, look, budget } from './src/index.js';
+import { readPlace, readCities, searchCities } from './src/places.js';
+import { passEvent } from './src/calendar.js';
 
 const $ = id => document.getElementById(id);
 const HOURS = 48;
@@ -11,13 +13,13 @@ const PRESETS = {
   issPacket: { name: 'ISS packet radio (APRS)', short: 'the ISS', norad: 25544, mhz: 145.825, watts: 5, pol: 'linear', mode: 'afsk' },
   so50: { name: 'SO-50 voice repeater', short: 'SO-50', norad: 27607, mhz: 436.795, watts: 0.25, pol: 'linear', mode: 'fm' },
   meteor: { name: 'Meteor-M2 4 weather images', short: 'Meteor-M2 4', norad: 59051, mhz: 137.9, watts: 5, pol: 'circular', mode: 'coded', baud: 72000 },
-  catalog: { name: 'Another satellite, by catalog number' },
+  catalog: { name: 'Find another satellite' },
   paste: { name: 'Paste an orbit' }
 };
-const FIELDS = ['preset', 'altitude', 'inclination', 'norad', 'orbitText', 'mhz', 'watts', 'mode', 'sf', 'bw', 'baud', 'pol',
-  'lat', 'lon', 'antenna', 'place', 'cable', 'nf', 'mask', 'preamp', 'doppler'];
-const START = { preset: 'planned', altitude: 500, inclination: 97.4, norad: 25544, orbitText: '', mhz: 437, watts: 1, mode: 'gfsk', sf: 10, bw: 125000, baud: 9600, pol: 'linear',
-  lat: 30.2241, lon: -92.0198, antenna: 'yagi3', place: 'residential', cable: 2, nf: 6, mask: 0, preamp: false, doppler: true };
+const FIELDS = ['preset', 'altitude', 'inclination', 'findText', 'norad', 'orbitText', 'mhz', 'watts', 'mode', 'sf', 'bw', 'baud', 'pol',
+  'placeName', 'lat', 'lon', 'antenna', 'place', 'cable', 'nf', 'mask', 'preamp', 'doppler'];
+const START = { preset: 'planned', altitude: 500, inclination: 97.4, findText: '', norad: '', orbitText: '', mhz: 437, watts: 1, mode: 'gfsk', sf: 10, bw: 125000, baud: 9600, pol: 'linear',
+  placeName: 'Lafayette, Louisiana', lat: 30.2241, lon: -92.0198, antenna: 'yagi3', place: 'residential', cable: 2, nf: 6, mask: 0, preamp: false, doppler: true };
 
 const options = (el, list) => el.replaceChildren(...list.map(([v, t]) => new Option(t, v)));
 options($('preset'), Object.entries(PRESETS).map(([k, p]) => [k, p.name]));
@@ -29,7 +31,9 @@ options($('place'), Object.entries(PLACES).map(([k, p]) => [k, p.name]));
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } } };
 const read = () => Object.fromEntries(FIELDS.map(f => [f, $(f).type === 'checkbox' ? $(f).checked : $(f).value]));
 const write = v => { for (const f of FIELDS) if (v[f] !== undefined) { if ($(f).type === 'checkbox') $(f).checked = v[f]; else $(f).value = v[f]; } };
-write({ ...START, ...store.get(KEY) });
+const saved = store.get(KEY);
+write({ ...START, ...(saved && { placeName: '' }), ...saved });
+$('radio').open = matchMedia('(min-width: 801px)').matches;
 
 let state = null; // { orbit, setup, result, index, pass, at }
 let orbitJob = 0;
@@ -66,6 +70,7 @@ async function orbitFor(v) {
     return readOrbit(v.orbitText);
   }
   const norad = PRESETS[v.preset].norad || +v.norad;
+  if (!norad) throw new Error('Search for a satellite by name, such as CAPE-1, or by its catalog number.');
   const key = `${KEY}-orbit-${norad}`, kept = store.get(key);
   if (kept && Date.now() - kept.at < CACHE_HOURS * 3600000) return readOrbit(kept.text);
   try {
@@ -77,13 +82,15 @@ async function orbitFor(v) {
     return orbit;
   } catch (e) {
     if (kept) return Object.assign(readOrbit(kept.text), { stale: true });
-    throw new Error('CelesTrak did not send this orbit. Choose “Paste an orbit” and use one from another source, or try again later.', { cause: e });
+    throw new Error('CelesTrak did not send this orbit. Try again later, or choose “Paste an orbit” and use one from another source.', { cause: e });
   }
 }
 
 async function refresh() {
   showFields();
-  if (!$('setup').checkValidity()) { fail('Check the highlighted settings', 'One of the values is missing or out of range.'); return; }
+  showPlace();
+  if (!$('setup').checkValidity()) {
+    if ($('radio').querySelector(':invalid')) $('radio').open = true; fail('Check the highlighted settings', 'One of the values is missing or out of range.'); return; }
   const v = read(), job = ++orbitJob;
   store.set(KEY, v);
   let orbit;
@@ -91,23 +98,25 @@ async function refresh() {
   if (job !== orbitJob) return;
   const age = (Date.now() - orbit.epoch) / 86400000;
   $('orbitNote').textContent = orbit.planned ? 'A circular orbit. The pass lengths are realistic, but the clock times are made up.'
-    : `${orbit.name}, orbit from ${orbit.epoch.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}.` + (age > 14 ? ' That is too old for accurate pass times.' : '');
+    : `${orbit.name}, orbit from ${orbit.epoch.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}.` + (age > 14 ? ' That is too old for accurate pass times.' : '')
+    + (v.preset === 'catalog' ? ' Set its frequency, power and transmission under Radio and antennas.' : '');
   const setup = setupFrom(v), start = Date.now();
   let result;
   try { result = plan(orbit, setup, { start, hours: HOURS }); } catch { fail('This orbit could not be run', 'It may be too old, or the satellite may have come down.'); return; }
   const keep = state && state.orbit.name === orbit.name ? result.passes.findIndex(p => Math.abs(p.peak - state.pass.peak) < 60000) : -1;
-  state = { v, orbit, setup, result, start, index: 0 };
+  state = { v, orbit, setup, result, start, index: 0, followed: state?.followed ?? true };
   $('passView').hidden = !result.passes.length;
   drawAnswer(); drawList(); drawUpgrades();
   if (result.passes.length) {
-    const first = result.passes.findIndex(p => p.heard > 0);
+    const first = result.passes.findIndex(p => p.heard >= 1);
     choose(keep >= 0 ? keep : Math.max(0, first));
   } else state.pass = { peak: 0 };
+  tick();
 }
 
 function fail(title, text) {
   $('headline').textContent = title; $('sub').textContent = text; $('passView').hidden = true;
-  $('passes').tBodies[0].replaceChildren(); $('upgrades').replaceChildren(); $('upNote').textContent = ''; state = null;
+  $('passes').tBodies[0].replaceChildren(); $('upgrades').replaceChildren(); $('upNote').textContent = ''; state = null; $('live').hidden = true;
 }
 
 const shortName = () => PRESETS[state.v.preset].short || state.orbit.name;
@@ -122,7 +131,7 @@ function drawAnswer() {
     return;
   }
   $('headline').textContent = result.heard < 1 ? `You will not hear ${name} with this station`
-    : `You will hear ${name} for ${length(result.heard / days)} a day`;
+    : `You will hear ${name} for ${length(result.heard / days).replaceAll(' ', '\u00a0')} a day`;
   const best = Math.max(...result.passes.map(p => p.best));
   const blockedByDoppler = !setup.station.tracksDoppler && result.passes.some(p => p.samples.some(s => s.offFrequency && s.margin >= 0));
   $('sub').textContent = (result.heard < 1 && best < 0 ? `The signal is ${plain(-best)} dB too weak at its best moment. ` : `It is in view for ${length(result.visible / days)} a day, and ${heard} of ${n} passes can be decoded at some point. `)
@@ -141,7 +150,7 @@ function drawList() {
     const bar = document.createElement('span'), fill = document.createElement('i');
     bar.className = 'bar'; fill.style.width = `${100 * p.heard / p.duration}%`; bar.append(fill); cell(bar);
     cell(`${signed(p.best)} dB`);
-    tr.addEventListener('click', () => { choose(i); $('passView').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+    tr.addEventListener('click', () => { state.followed = true; choose(i); tick(); $('passView').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
     return tr;
   }));
 }
@@ -170,7 +179,46 @@ function choose(i) {
   state.at = p.samples.reduce((a, s, k) => s.elevation > p.samples[a].elevation ? k : a, 0);
   $('cursor').max = p.samples.length - 1;
   drawPass(); moveTo(state.at);
+  const cal = $('calendar'); cal.hidden = Boolean(state.orbit.planned) || p.cutStart;
+  if (!cal.hidden) {
+    const top = p.samples[state.at], title = `${shortName().replace(/^the /, '')} pass, ${Math.round(p.elevation)}° ${compass(top.azimuth)}`;
+    const text = `Rises in the ${compass(p.samples[0].azimuth)}, highest at ${clock(p.peak)} (${Math.round(p.elevation)}° up in the ${compass(top.azimuth)}), sets in the ${compass(p.samples.at(-1).azimuth)}.\n`
+      + `${p.heard >= 1 ? `Expected to be heard for ${length(p.heard)}` : 'Not expected to be heard'}, best margin ${signed(p.best)} dB.\nDownlink ${state.v.mhz} MHz.`;
+    if (cal.href) URL.revokeObjectURL(cal.href);
+    cal.href = URL.createObjectURL(new Blob([passEvent({ rise: p.rise, set: p.set, title, text })], { type: 'text/calendar' }));
+    cal.download = 'pass.ics';
+  }
 }
+
+// What is happening right now, once a second. Planned orbits have made-up times, so they have no "now".
+const until = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 3600 ? length(s) : `${Math.floor(s / 3600)} h ${pad(Math.floor(s / 60) % 60)} min`; };
+function tick() {
+  const line = $('live');
+  if (!state || state.orbit.planned || !state.result.passes.length) { line.hidden = true; $('follow').hidden = true; return; }
+  const now = Date.now(), { passes } = state.result;
+  const i = passes.findIndex(p => p.rise <= now && now < p.set);
+  const bold = t => { const b = document.createElement('strong'); b.textContent = t; return b; };
+  line.hidden = false;
+  if (i >= 0) {
+    const at = look(state.orbit, state.setup.station, now), shift = at.doppler * state.setup.satellite.hz;
+    const b = budget({ km: at.km, elevation: Math.max(0, at.elevation), shift }, state.setup);
+    line.replaceChildren(bold(`Up now. Point ${Math.round(at.azimuth) % 360}° (${compass(at.azimuth)}), ${Math.max(0, Math.round(at.elevation))}° up.`),
+      ` ${b.heard ? 'You should hear it' : b.margin >= 0 ? 'Doppler has moved it off frequency' : `Too weak by ${plain(-b.margin)} dB`}. Sets in ${until(passes[i].set - now)}.`);
+    if (state.index === i && state.followed) {
+      const n = state.pass.samples.length - 1;
+      moveTo(Math.max(0, Math.min(n, Math.round(n * (now - state.pass.rise) / (state.pass.set - state.pass.rise)))));
+    }
+  } else {
+    const next = passes.find(p => p.rise > now && p.heard >= 1) || passes.find(p => p.rise > now);
+    if (!next) { if (!document.hidden && now - state.start > 60000) refresh(); return; }
+    line.replaceChildren(bold(`Next ${next.heard >= 1 ? 'pass you can hear' : 'pass'} rises in ${until(next.rise - now)}`), `, in the ${compass(next.samples[0].azimuth)}.`);
+  }
+  $('follow').hidden = i < 0 || (state.index === i && state.followed);
+  if (!document.hidden && now - state.start > 3600000) refresh();
+}
+setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+$('follow').addEventListener('click', () => { const now = Date.now(), i = state.result.passes.findIndex(p => p.rise <= now && now < p.set); if (i < 0) return; state.followed = true; if (i !== state.index) choose(i); tick(); });
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
@@ -268,6 +316,7 @@ for (const id of ['marginChart', 'dopplerChart']) {
     if (!state?.pass?.samples) return;
     const box = $(id).getBoundingClientRect(), n = state.pass.samples.length;
     const f = ((e.clientX - box.left) * scale.w / box.width - LEFT) / (scale.w - LEFT - RIGHT);
+    state.followed = false;
     moveTo(Math.max(0, Math.min(n - 1, Math.round(f * (n - 1)))));
     const s = state.pass.samples[state.at], tip = $('tip');
     tip.hidden = false;
@@ -276,11 +325,12 @@ for (const id of ['marginChart', 'dopplerChart']) {
   });
   $(id).addEventListener('pointerleave', () => { $('tip').hidden = true; });
 }
-$('cursor').addEventListener('input', () => moveTo(+$('cursor').value));
+$('cursor').addEventListener('input', () => { if (!state) return; state.followed = false; moveTo(+$('cursor').value); });
 
 let timer;
 const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
 $('setup').addEventListener('input', e => {
+  if (e.target.id === 'where' || e.target.id === 'findText') return;
   if (e.target.id === 'preset') {
     const p = PRESETS[e.target.value], fill = {};
     for (const k of ['mhz', 'watts', 'pol', 'mode', 'sf', 'bw', 'baud']) if (p[k] !== undefined) fill[k] = p[k];
@@ -289,11 +339,91 @@ $('setup').addEventListener('input', e => {
   showFields(); later();
 });
 $('setup').addEventListener('submit', e => e.preventDefault());
+
+// ---- Place ----
+function showPlace(text) {
+  const lat = +$('lat').value, lon = +$('lon').value, name = $('placeName').value;
+  $('placeNote').textContent = text || `Using ${name ? `${name} (${plain(lat, 2)}, ${plain(lon, 2)})` : `${plain(lat, 3)}, ${plain(lon, 3)}`}. It stays in this browser.`;
+}
+function usePlace({ name, lat, lon }) {
+  write({ placeName: name, lat: lat.toFixed(3), lon: lon.toFixed(3) });
+  $('cities').replaceChildren(); $('where').value = '';
+  refresh();
+}
+let cityList;
+const cities = () => cityList ||= fetch('cities.txt').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(readCities).catch(e => { cityList = null; throw e; });
+const cityName = c => [c.name, c.country === 'United States' ? c.region : c.country].filter(Boolean).join(', ');
+async function suggest() {
+  const text = $('where').value, exact = readPlace(text);
+  let hits = [];
+  if (exact) hits = [{ ...exact, label: exact.name || `${plain(exact.lat, 3)}, ${plain(exact.lon, 3)}` }];
+  else if (text.trim().length > 1) {
+    try { hits = searchCities(await cities(), text).map(c => ({ name: cityName(c), label: cityName(c), sub: c.country === 'United States' ? '' : c.region, lat: c.lat, lon: c.lon })); }
+    catch { showPlace('The city list did not load. Type a grid square or coordinates instead.'); return []; }
+    if ($('where').value !== text) return [];
+  }
+  $('cities').replaceChildren(...hits.map(h => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.append(h.label); if (h.sub) { const sm = document.createElement('small'); sm.textContent = ` ${h.sub}`; b.append(sm); }
+    b.addEventListener('click', () => usePlace(h)); li.append(b); return li;
+  }));
+  if (!hits.length && text.trim().length > 2) showPlace('No match. Try a larger city nearby, a grid square, or latitude and longitude.'); else showPlace();
+  return hits;
+}
+$('where').addEventListener('input', suggest);
+$('where').addEventListener('keydown', async e => { if (e.key === 'Enter') { e.preventDefault(); const [first] = await suggest(); if (first) usePlace(first); } });
+
+const appleHelp = /iPhone|iPad/.test(navigator.userAgent) ? ' On this device, open Settings, Privacy & Security, Location Services, and allow your browser. If this page is open inside another app, open it in Safari.' : '';
 $('locate').addEventListener('click', () => {
-  if (!navigator.geolocation) { $('placeNote').textContent = 'This browser cannot share a location. Type it in instead.'; return; }
-  $('placeNote').textContent = 'Asking your browser for its location';
-  navigator.geolocation.getCurrentPosition(g => { write({ lat: g.coords.latitude.toFixed(3), lon: g.coords.longitude.toFixed(3) }); $('placeNote').textContent = 'Location set. It stays in this browser.'; refresh(); },
-    () => { $('placeNote').textContent = 'No location came back. Type it in instead.'; }, { maximumAge: 600000, timeout: 15000 });
+  const button = $('locate');
+  if (button.hasAttribute('aria-busy')) return;
+  const typed = ' You can type a city above instead.';
+  if (!navigator.geolocation) { showPlace(`This browser cannot share a location.${typed}`); return; }
+  let done = false;
+  const end = text => { if (done) return false; done = true; clearTimeout(watch); button.removeAttribute('aria-busy'); button.textContent = 'Use my location'; if (text) showPlace(text); return true; };
+  button.setAttribute('aria-busy', 'true'); button.textContent = 'Finding you';
+  // Some in-app browsers never answer at all, so do not wait forever.
+  const watch = setTimeout(() => end(`Your browser did not answer.${appleHelp}${typed}`), 20000);
+  navigator.geolocation.getCurrentPosition(
+    g => { if (end()) usePlace({ name: 'your location', lat: g.coords.latitude, lon: g.coords.longitude }); },
+    e => end(e.code === 1 ? `Your browser blocked the location.${appleHelp}${typed}` : `Your device could not work out where it is.${typed}`),
+    { maximumAge: 600000, timeout: 15000 });
 });
+
+// ---- Satellite search. One request per press, as CelesTrak asks. ----
+async function find() {
+  const text = $('findText').value.trim(), list = $('found'), button = $('find');
+  if (button.hasAttribute('aria-busy')) return;
+  const number = /^\d+$/.test(text);
+  if (!number && text.length < 3) { $('orbitNote').textContent = 'Type at least three letters, or a catalog number.'; return; }
+  button.setAttribute('aria-busy', 'true'); $('orbitNote').textContent = 'Searching CelesTrak'; list.replaceChildren();
+  const key = `${KEY}-find-${text.toLowerCase()}`;
+  try {
+    let kept = store.get(key);
+    if (!kept || Date.now() - kept.at > CACHE_HOURS * 3600000) {
+      const res = await fetch(`https://celestrak.org/NORAD/elements/gp.php?${number ? 'CATNR' : 'NAME'}=${encodeURIComponent(text)}&FORMAT=csv`);
+      if (!res.ok) throw new Error(res.status);
+      const lines = (await res.text()).trim().split(/\r?\n/);
+      kept = { at: Date.now(), head: lines[0], rows: lines[0].includes('MEAN_MOTION') ? lines.slice(1, 21) : [], more: Math.max(0, lines.length - 21) };
+      store.set(key, kept);
+    }
+    const col = kept.head.split(','), id = col.indexOf('NORAD_CAT_ID'), named = col.indexOf('OBJECT_NAME');
+    if (!kept.rows.length) { $('orbitNote').textContent = `Nothing in orbit matches “${text}”. Check the spelling, or it may have come down.`; return; }
+    const take = row => {
+      const f = row.split(',');
+      store.set(`${KEY}-orbit-${+f[id]}`, { at: kept.at, text: `${kept.head}\n${row}` });
+      $('norad').value = +f[id]; $('findText').value = f[named]; list.replaceChildren(); refresh();
+    };
+    if (kept.rows.length === 1) { take(kept.rows[0]); return; }
+    $('orbitNote').textContent = kept.more ? `The first ${kept.rows.length} matches. Type more of the name to narrow it down.` : `${kept.rows.length} matches. Choose one.`;
+    list.replaceChildren(...kept.rows.map(row => {
+      const f = row.split(','), li = document.createElement('li'), b = document.createElement('button'), sm = document.createElement('small');
+      b.type = 'button'; sm.textContent = ` ${f[id]}`; b.append(f[named], sm); b.addEventListener('click', () => take(row)); li.append(b); return li;
+    }));
+  } catch { $('orbitNote').textContent = 'CelesTrak did not answer. Try again later, or paste an orbit.'; } finally { button.removeAttribute('aria-busy'); }
+}
+$('find').addEventListener('click', find);
+$('findText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+
 new ResizeObserver(() => { if (state?.pass?.samples) { drawPass(); moveTo(state.at); } }).observe($('marginChart').parentElement);
 refresh();
