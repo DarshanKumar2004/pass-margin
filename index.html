@@ -29,6 +29,7 @@
         <button type="button" id="find" class="quiet">Find</button>
       </div>
       <ul data-for="catalog" id="found" class="picks"></ul>
+      <label id="radiosBox" hidden>Its signals<select id="radios"></select></label>
       <input id="norad" type="hidden">
       <label data-for="paste">Orbit data<textarea id="orbitText" rows="4" spellcheck="false" placeholder="Paste a two-line element set"></textarea></label>
       <p id="orbitNote" class="note" role="status"></p>
@@ -71,6 +72,12 @@
   </form>
 
   <div class="results">
+    <section id="next" hidden>
+      <h2>What you can hear next</h2>
+      <ul id="nextList"></ul>
+      <button type="button" id="nextMore" class="quiet" hidden>Show the rest of today</button>
+    </section>
+
     <section class="answer">
       <h1 id="headline" aria-live="polite">Working out the passes</h1>
       <p id="sub"></p>
@@ -121,9 +128,10 @@
         <li>Antenna gains are typical figures. Whips and turnstiles use free-space shapes, and aimed antennas are assumed to point well.</li>
         <li>LoRa limits are from the Semtech SX1276 datasheet. The other limits are typical textbook values plus 2 dB for a real receiver.</li>
         <li>A linear antenna on a tumbling satellite is counted as a steady 3 dB loss. In practice the signal fades in and out. Hills, trees, rain and the ionosphere are left out.</li>
-        <li>Satellite powers in the list are estimates, so change them if you know better. This page can't tell if a satellite is switched on today.</li>
+        <li>&ldquo;What you can hear next&rdquo; checks signals that listeners reported in December 2026.</li>
+        <li>Satellite powers are estimates, so change them if you know better. This page can't tell if a satellite is switched on today.</li>
       </ul>
-      <p>Built with Claude, Anthropic's AI model. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT). City list from <a href="https://www.naturalearthdata.com">Natural Earth</a> (public domain).</p>
+      <p>Built with Claude, Anthropic's AI model. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT). City list from <a href="https://www.naturalearthdata.com">Natural Earth</a> (public domain). Satellite frequencies from <a href="https://db.satnogs.org">SatNOGS DB</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, shortened into a smaller list. <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python">Python library for ground stations</a>.</p>
     </details>
   </div>
 </main>

@@ -63,10 +63,12 @@ export const MODES = {
   coded: m => ({ need: 4.5 + 2 + db(m.baud), tolerance: m.baud / 4, rate: m.baud }),
   // A handheld's usual -121 dBm for 12 dB SINAD, with a 6 dB noise figure, is about 5 dB over the noise in 15 kHz.
   fm: () => ({ need: 5 + db(15000), tolerance: 3000, rate: null }),
-  afsk: () => ({ need: 10 + db(15000), tolerance: 3000, rate: 1200 })
+  afsk: () => ({ need: 10 + db(15000), tolerance: 3000, rate: 1200 }),
+  // Voice you can follow, 6 dB over the noise in 2.4 kHz.
+  ssb: () => ({ need: 6 + db(2400), tolerance: 200, rate: null })
 };
 export const MODE_NAMES = {
-  lora: 'LoRa', gfsk: 'FSK or GFSK', bpsk: 'BPSK or QPSK', coded: 'BPSK or QPSK with error correction', fm: 'FM voice', afsk: 'Packet radio, 1200 baud AFSK'
+  lora: 'LoRa', gfsk: 'FSK or GFSK', bpsk: 'BPSK or QPSK', coded: 'BPSK or QPSK with error correction', fm: 'FM voice', afsk: 'Packet radio, 1200 baud AFSK', ssb: 'SSB voice'
 };
 
 /** Link budget at one point of a pass. */

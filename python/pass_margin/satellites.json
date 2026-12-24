@@ -1,0 +1,17 @@
+{
+  "checked": "2026-12-24",
+  "note": "Signals reported as heard in December 2026. Frequencies: AMSAT (amateur) and USRadioguy (Meteor). Powers are estimates except SO-50.",
+  "signals": [
+    { "id": "iss-voice", "name": "ISS voice repeater", "short": "the ISS", "norad": 25544, "mhz": 437.8, "watts": 5, "mode": "fm" },
+    { "id": "iss-packet", "name": "ISS packet radio (APRS)", "short": "the ISS", "norad": 25544, "mhz": 437.825, "watts": 5, "mode": "afsk" },
+    { "id": "so-50", "name": "SO-50 voice repeater", "short": "SO-50", "norad": 27607, "mhz": 436.795, "watts": 0.25, "mode": "fm" },
+    { "id": "ao-123", "name": "AO-123 voice repeater", "short": "AO-123", "norad": 61781, "mhz": 435.4, "watts": 0.5, "mode": "fm" },
+    { "id": "so-131", "name": "SO-131 voice repeater", "short": "SO-131", "norad": 101101, "mhz": 436.888, "watts": 0.1, "mode": "fm" },
+    { "id": "rs-44", "name": "RS-44 voice and Morse", "short": "RS-44", "norad": 44909, "mhz": 435.64, "watts": 0.5, "mode": "ssb" },
+    { "id": "ao-7", "name": "AO-7 voice and Morse, in sunlight", "short": "AO-7", "norad": 7530, "mhz": 145.95, "watts": 0.5, "mode": "ssb" },
+    { "id": "jo-97", "name": "JO-97 voice and Morse", "short": "JO-97", "norad": 43803, "mhz": 145.865, "watts": 0.2, "mode": "ssb" },
+    { "id": "ao-73", "name": "AO-73 telemetry", "short": "AO-73", "norad": 39444, "mhz": 145.935, "watts": 0.3, "mode": "bpsk", "baud": 1200 },
+    { "id": "meteor-m2-3", "name": "Meteor-M2 3 weather images", "short": "Meteor-M2 3", "norad": 57166, "mhz": 137.9, "watts": 5, "pol": "circular", "mode": "coded", "baud": 72000 },
+    { "id": "meteor-m2-4", "name": "Meteor-M2 4 weather images", "short": "Meteor-M2 4", "norad": 59051, "mhz": 137.9, "watts": 5, "pol": "circular", "mode": "coded", "baud": 72000 }
+  ]
+}
