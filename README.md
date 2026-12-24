@@ -12,7 +12,7 @@ Serve this folder and open it:
 npx http-server .
 ```
 
-It opens on what you can hear next, using the area of your time zone until you give it a place. You can also start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number (its frequency and mode are filled in), or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite.
+It opens on what you can hear next, using the area of your time zone until you give it a place. You can also start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number (its frequency and mode are filled in), or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite. If CelesTrak refuses, the page uses `orbits.csv`, rebuilt with `tools/orbits.py`.
 
 Set your station with a city, a grid square, coordinates or your browser's location. The city list ships with the page, and your location and settings stay in your browser.
 

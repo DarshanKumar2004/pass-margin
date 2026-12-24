@@ -65,6 +65,13 @@ function setupFrom(v) {
 }
 
 const CACHE_HOURS = 6; // CelesTrak asks for no more than one download per update
+// Orbits that ship with the page, for when CelesTrak refuses or cannot be reached. It refuses a second download from one network within 2 hours.
+let shipped;
+const spare = async norad => {
+  shipped ||= fetch('orbits.csv').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => t.trim().split(/\r?\n/)).catch(() => []);
+  const [head, ...rows] = await shipped, id = head?.split(',').indexOf('NORAD_CAT_ID'), row = rows.find(r => +r.split(',')[id] === norad);
+  return row ? { text: `${head}\n${row}` } : null;
+};
 async function orbitFor(v) {
   if (v.preset === 'planned') return plannedOrbit({ altitude: +v.altitude, inclination: +v.inclination, epoch: new Date(Math.floor(Date.now() / 86400000) * 86400000) });
   if (v.preset === 'paste') {
@@ -75,7 +82,9 @@ async function orbitFor(v) {
   if (!norad) throw new Error('Search for a satellite by name, such as CAPE-1, or by its catalog number.');
   const key = `${KEY}-orbit-${norad}`, kept = store.get(key);
   if (kept && Date.now() - kept.at < CACHE_HOURS * 3600000) return readOrbit(kept.text);
+  const old = kept || await spare(norad);
   try {
+    if (old && Date.now() < (store.get(`${KEY}-ask-after`) || 0)) throw new Error('CelesTrak refused a moment ago');
     const res = await fetch(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${norad}&FORMAT=csv`);
     if (!res.ok) throw new Error(`status ${res.status}`);
     const text = await res.text();
@@ -83,7 +92,7 @@ async function orbitFor(v) {
     store.set(key, { at: Date.now(), text });
     return orbit;
   } catch (e) {
-    if (kept) return Object.assign(readOrbit(kept.text), { stale: true });
+    if (old) return Object.assign(readOrbit(old.text), { stale: true });
     throw new Error('CelesTrak did not send this orbit. Try again later, or choose “Paste an orbit” and use one from another source.', { cause: e });
   }
 }
@@ -140,7 +149,7 @@ function drawAnswer() {
   const blockedByDoppler = !setup.station.tracksDoppler && result.passes.some(p => p.samples.some(s => s.offFrequency && s.margin >= 0));
   $('sub').textContent = (result.heard < 1 && best < 0 ? `The signal is ${plain(-best)} dB too weak at its best moment. ` : `It is in view for ${length(result.visible / days)} a day, and ${heard} of ${n} passes can be decoded at some point. `)
     + (blockedByDoppler ? 'Doppler moves the signal outside what the radio can follow for part of the time.' : '')
-    + (orbit.stale ? ' CelesTrak could not be reached, so this uses the last orbit saved here.' : '');
+    + (orbit.stale ? ' CelesTrak could not be reached, so this uses an older orbit.' : '');
 }
 
 function drawList() {
@@ -359,7 +368,7 @@ async function hearNext(v) {
   if (key !== heardKey) return;
   const start = Date.now(), done = new Set(), rows = [];
   for (const s of LISTED) {
-    const kept = store.get(`${KEY}-orbit-${s.norad}`);
+    const kept = store.get(`${KEY}-orbit-${s.norad}`) || await spare(s.norad);
     if (!kept || done.has(s.norad)) continue;
     done.add(s.norad);
     try {
