@@ -5,14 +5,12 @@ import { passEvent } from './src/calendar.js';
 const $ = id => document.getElementById(id);
 const HOURS = 48;
 const KEY = 'pass-margin';
+const LISTED = await fetch('satellites.json').then(r => r.json()).then(d => d.signals).catch(() => []);
 
 // Powers are estimates. The catalog number is what CelesTrak knows the satellite by.
 const PRESETS = {
   planned: { name: 'A CubeSat you are planning', short: 'your CubeSat', mhz: 437, watts: 1, pol: 'linear', mode: 'gfsk', baud: 9600 },
-  issVoice: { name: 'ISS voice repeater', short: 'the ISS', norad: 25544, mhz: 437.8, watts: 5, pol: 'linear', mode: 'fm' },
-  issPacket: { name: 'ISS packet radio (APRS)', short: 'the ISS', norad: 25544, mhz: 145.825, watts: 5, pol: 'linear', mode: 'afsk' },
-  so50: { name: 'SO-50 voice repeater', short: 'SO-50', norad: 27607, mhz: 436.795, watts: 0.25, pol: 'linear', mode: 'fm' },
-  meteor: { name: 'Meteor-M2 4 weather images', short: 'Meteor-M2 4', norad: 59051, mhz: 137.9, watts: 5, pol: 'circular', mode: 'coded', baud: 72000 },
+  ...Object.fromEntries(LISTED.map(s => [s.id, { pol: 'linear', ...s }])),
   catalog: { name: 'Find another satellite' },
   paste: { name: 'Paste an orbit' }
 };
@@ -32,6 +30,9 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 const read = () => Object.fromEntries(FIELDS.map(f => [f, $(f).type === 'checkbox' ? $(f).checked : $(f).value]));
 const write = v => { for (const f of FIELDS) if (v[f] !== undefined) { if ($(f).type === 'checkbox') $(f).checked = v[f]; else $(f).value = v[f]; } };
 const saved = store.get(KEY);
+const OLD = { issVoice: 'iss-voice', issPacket: 'iss-packet', so50: 'so-50', meteor: 'meteor-m2-4' };
+if (saved && OLD[saved.preset]) { saved.preset = OLD[saved.preset]; saved.mhz = PRESETS[saved.preset]?.mhz ?? saved.mhz; }
+if (saved && !PRESETS[saved.preset]) saved.preset = 'planned';
 write({ ...START, ...(saved && { placeName: '' }), ...saved });
 $('radio').open = matchMedia('(min-width: 801px)').matches;
 
@@ -39,7 +40,7 @@ let state = null; // { orbit, setup, result, index, pass, at }
 let orbitJob = 0;
 
 const pad = n => String(Math.round(n)).padStart(2, '0');
-const length = s => { s = Math.round(s); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${pad(s % 60)} s`; };
+const length = s => { s = Math.round(s); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${pad(s % 60)} s` : `${Math.floor(s / 3600)} h ${pad(Math.floor(s / 60) % 60)} min`; };
 const clock = (t, seconds) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(seconds && { second: '2-digit' }) });
 const day = t => new Date(t).toLocaleDateString([], { weekday: 'short' });
 const signed = (n, d = 1) => (+n.toFixed(d) < 0 ? '\u2212' : '+') + Math.abs(n).toFixed(d);
@@ -49,6 +50,7 @@ const compass = a => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(a /
 function showFields() {
   const p = $('preset').value, m = $('mode').value;
   document.querySelectorAll('[data-for]').forEach(e => { e.hidden = e.dataset.for !== p; });
+  $('radiosBox').hidden = p !== 'catalog' || $('radios').options.length < 2;
   document.querySelectorAll('[data-mode]').forEach(e => { e.hidden = !e.dataset.mode.split(' ').includes(m); });
 }
 
@@ -99,13 +101,15 @@ async function refresh() {
   const age = (Date.now() - orbit.epoch) / 86400000;
   $('orbitNote').textContent = orbit.planned ? 'A circular orbit. The pass lengths are realistic, but the clock times are made up.'
     : `${orbit.name}, orbit from ${orbit.epoch.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}.` + (age > 14 ? ' That is too old for accurate pass times.' : '')
-    + (v.preset === 'catalog' ? ' Set its frequency, power and transmission under Radio and antennas.' : '');
+    + (v.preset === 'catalog' ? ($('radios').options.length ? ' Its power is a guess. Change it under Radio and antennas.' : ' No signal is listed for it, so set its frequency and transmission under Radio and antennas.') : '');
   const setup = setupFrom(v), start = Date.now();
+  hearNext(v);
   let result;
   try { result = plan(orbit, setup, { start, hours: HOURS }); } catch { fail('This orbit could not be run', 'It may be too old, or the satellite may have come down.'); return; }
-  const keep = state && state.orbit.name === orbit.name ? result.passes.findIndex(p => Math.abs(p.peak - state.pass.peak) < 60000) : -1;
+  let keep = state && state.orbit.name === orbit.name ? result.passes.findIndex(p => Math.abs(p.peak - state.pass.peak) < 60000) : -1;
   state = { v, orbit, setup, result, start, index: 0, followed: state?.followed ?? true };
   $('passView').hidden = !result.passes.length;
+  if (wanted) { const i = result.passes.findIndex(p => Math.abs(p.peak - wanted) < 60000); if (i >= 0) keep = i; wanted = 0; }
   drawAnswer(); drawList(); drawUpgrades();
   if (result.passes.length) {
     const first = result.passes.findIndex(p => p.heard >= 1);
@@ -131,7 +135,7 @@ function drawAnswer() {
     return;
   }
   $('headline').textContent = result.heard < 1 ? `You will not hear ${name} with this station`
-    : `You will hear ${name} for ${length(result.heard / days).replaceAll(' ', '\u00a0')} a day`;
+    : `You will hear ${name.replaceAll('-', '\u2011')} for ${length(result.heard / days).replaceAll(' ', '\u00a0')} a day`;
   const best = Math.max(...result.passes.map(p => p.best));
   const blockedByDoppler = !setup.station.tracksDoppler && result.passes.some(p => p.samples.some(s => s.offFrequency && s.margin >= 0));
   $('sub').textContent = (result.heard < 1 && best < 0 ? `The signal is ${plain(-best)} dB too weak at its best moment. ` : `It is in view for ${length(result.visible / days)} a day, and ${heard} of ${n} passes can be decoded at some point. `)
@@ -327,15 +331,89 @@ for (const id of ['marginChart', 'dopplerChart']) {
 }
 $('cursor').addEventListener('input', () => { if (!state) return; state.followed = false; moveTo(+$('cursor').value); });
 
+// ---- Everything worth hearing in the next day, across the listed signals. ----
+let wanted = 0, heardKey = '', nextRows = [], showAll = false;
+async function listedOrbits() {
+  const fresh = n => { const k = store.get(`${KEY}-orbit-${n}`); return k && Date.now() - k.at < CACHE_HOURS * 3600000 ? k : null; };
+  const need = () => [...new Set(LISTED.map(s => s.norad))].filter(n => !fresh(n));
+  if (need().length > 1) { // most of them come in one file
+    const res = await fetch('https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=csv');
+    if (!res.ok) throw new Error(res.status);
+    const [head, ...rows] = (await res.text()).trim().split(/\r?\n/), id = head.split(',').indexOf('NORAD_CAT_ID'), wantedIds = new Set(need());
+    for (const row of rows) { const n = +row.split(',')[id]; if (wantedIds.has(n)) store.set(`${KEY}-orbit-${n}`, { at: Date.now(), text: `${head}\n${row}` }); }
+  }
+  for (const n of need()) {
+    const res = await fetch(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${n}&FORMAT=csv`);
+    if (!res.ok) throw new Error(res.status);
+    const text = await res.text();
+    if (text.includes('MEAN_MOTION')) store.set(`${KEY}-orbit-${n}`, { at: Date.now(), text });
+  }
+}
+async function hearNext(v) {
+  const key = JSON.stringify(['lat', 'lon', 'antenna', 'place', 'cable', 'nf', 'mask', 'preamp', 'doppler'].map(k => v[k]).concat(Math.floor(Date.now() / 600000)));
+  if (key === heardKey) return;
+  heardKey = key;
+  if (Date.now() > (store.get(`${KEY}-ask-after`) || 0)) { // after an error, leave CelesTrak alone for 2 hours and use what is saved
+    await listedOrbits().catch(() => store.set(`${KEY}-ask-after`, Date.now() + 2 * 3600000));
+  }
+  if (key !== heardKey) return;
+  const start = Date.now(), done = new Set(), rows = [];
+  for (const s of LISTED) {
+    const kept = store.get(`${KEY}-orbit-${s.norad}`);
+    if (!kept || done.has(s.norad)) continue;
+    done.add(s.norad);
+    try {
+      const { satellite, station } = setupFrom({ ...v, pol: 'linear', baud: 0, ...s });
+      for (const p of plan(readOrbit(kept.text), { satellite, station }, { start, hours: 24, step: 10 }).passes) if (p.heard >= 30) rows.push({ s, p });
+    } catch { /* one bad orbit should not hide the others */ }
+    await new Promise(r => setTimeout(r)); // let the page draw
+    if (key !== heardKey) return;
+  }
+  nextRows = rows.sort((a, b) => a.p.rise - b.p.rise);
+  drawNext();
+}
+function drawNext() {
+  $('next').hidden = !nextRows.length;
+  $('nextMore').hidden = showAll || nextRows.length <= 5;
+  $('nextList').replaceChildren(...nextRows.slice(0, showAll ? 99 : 5).map(({ s, p }) => {
+    const li = document.createElement('li'), b = document.createElement('button'), part = (tag, t) => { const e = document.createElement(tag); e.textContent = t; b.append(e); };
+    b.type = 'button';
+    part('span', p.cutStart ? 'Up now' : `${day(p.rise)} ${clock(p.rise)}`); part('strong', s.name);
+    part('small', `${Math.round(p.elevation)}° up, heard for ${length(p.heard)}`);
+    b.addEventListener('click', () => { pick(s.id); wanted = p.peak; refresh().then(() => $('headline').scrollIntoView({ block: 'nearest' })); });
+    li.append(b); return li;
+  }));
+}
+$('nextMore').addEventListener('click', () => { showAll = true; drawNext(); });
+
+function pick(id) {
+  const p = PRESETS[id], fill = { preset: id };
+  for (const k of ['mhz', 'watts', 'pol', 'mode', 'sf', 'bw', 'baud']) if (p[k] !== undefined) fill[k] = p[k];
+  write(fill); showFields();
+}
+
+// ---- The signals SatNOGS lists for a satellite found by search. ----
+let radioData;
+async function listRadios(choose) {
+  radioData ||= fetch('radios.json').then(r => r.json()).then(d => d.signals).catch(() => { radioData = null; return {}; });
+  const rows = (await radioData)[$('norad').value] || [], v = read();
+  options($('radios'), rows.map(([mhz, , , text], i) => [i, `${text}, ${mhz} MHz`]));
+  const at = rows.findIndex(([mhz, mode]) => mhz === +v.mhz && mode === v.mode);
+  const listed = LISTED.find(s => s.norad === +$('norad').value);
+  if (choose && listed) { // its power is known better than a guess
+    const { watts, pol = 'linear', mhz, mode, baud = v.baud } = listed; write({ watts, pol, mhz, mode, baud });
+    const same = rows.findIndex(r => r[0] === mhz && r[1] === mode); $('radios').value = same;
+  } else if (choose && rows.length) { write({ watts: 0.5, pol: 'linear' }); useRadio(rows[0]); } else if (at >= 0) $('radios').value = at;
+  $('radios').onchange = () => { useRadio(rows[+$('radios').value]); refresh(); };
+  showFields();
+}
+const useRadio = ([mhz, mode, baud]) => { write({ mhz, mode, ...(baud && { baud }) }); showFields(); };
+
 let timer;
 const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
 $('setup').addEventListener('input', e => {
-  if (e.target.id === 'where' || e.target.id === 'findText') return;
-  if (e.target.id === 'preset') {
-    const p = PRESETS[e.target.value], fill = {};
-    for (const k of ['mhz', 'watts', 'pol', 'mode', 'sf', 'bw', 'baud']) if (p[k] !== undefined) fill[k] = p[k];
-    write(fill);
-  }
+  if (['where', 'findText', 'radios'].includes(e.target.id)) return;
+  if (e.target.id === 'preset') pick(e.target.value);
   showFields(); later();
 });
 $('setup').addEventListener('submit', e => e.preventDefault());
@@ -343,9 +421,11 @@ $('setup').addEventListener('submit', e => e.preventDefault());
 // ---- Place ----
 function showPlace(text) {
   const lat = +$('lat').value, lon = +$('lon').value, name = $('placeName').value;
-  $('placeNote').textContent = text || `Using ${name ? `${name} (${plain(lat, 2)}, ${plain(lon, 2)})` : `${plain(lat, 3)}, ${plain(lon, 3)}`}. It stays in this browser.`;
+  $('placeNote').textContent = text || (guessed && `Guessing ${name} from your time zone. Use your location for exact times.`) || `Using ${name ? `${name} (${plain(lat, 2)}, ${plain(lon, 2)})` : `${plain(lat, 3)}, ${plain(lon, 3)}`}. It stays in this browser.`;
 }
+let guessed = false;
 function usePlace({ name, lat, lon }) {
+  guessed = false;
   write({ placeName: name, lat: lat.toFixed(3), lon: lon.toFixed(3) });
   $('cities').replaceChildren(); $('where').value = '';
   refresh();
@@ -412,7 +492,7 @@ async function find() {
     const take = row => {
       const f = row.split(',');
       store.set(`${KEY}-orbit-${+f[id]}`, { at: kept.at, text: `${kept.head}\n${row}` });
-      $('norad').value = +f[id]; $('findText').value = f[named]; list.replaceChildren(); refresh();
+      $('norad').value = +f[id]; $('findText').value = f[named]; list.replaceChildren(); listRadios(true).then(refresh);
     };
     if (kept.rows.length === 1) { take(kept.rows[0]); return; }
     $('orbitNote').textContent = kept.more ? `The first ${kept.rows.length} matches. Type more of the name to narrow it down.` : `${kept.rows.length} matches. Choose one.`;
@@ -426,4 +506,21 @@ $('find').addEventListener('click', find);
 $('findText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
 
 new ResizeObserver(() => { if (state?.pass?.samples) { drawPass(); moveTo(state.at); } }).observe($('marginChart').parentElement);
+
+// ---- First visit: nothing to type. Guess the area from the time zone, and open on the next thing to hear. ----
+if (!saved && !location.search) {
+  const zone = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').split('/').pop().replaceAll('_', ' ');
+  const city = await cities().then(list => searchCities(list, zone)[0]).catch(() => null);
+  if (city && city.name === zone) { write({ placeName: cityName(city), lat: city.lat, lon: city.lon }); guessed = true; }
+}
+if ($('preset').value === 'catalog' && $('norad').value) await listRadios(false);
+const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+if (allowed?.state === 'granted' && !saved) {
+  const here = await new Promise(done => { setTimeout(done, 6000); navigator.geolocation.getCurrentPosition(done, () => done(), { maximumAge: 600000, timeout: 5000 }); });
+  if (here) { write({ placeName: 'your location', lat: here.coords.latitude.toFixed(3), lon: here.coords.longitude.toFixed(3) }); guessed = false; }
+}
+if (!saved) {
+  await hearNext(read());
+  if (nextRows.length) { pick(nextRows[0].s.id); wanted = nextRows[0].p.peak; }
+}
 refresh();

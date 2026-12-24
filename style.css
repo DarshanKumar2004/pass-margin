@@ -93,3 +93,7 @@ details ul { padding-left: 20px; margin: 12px 0; max-width: 70ch; } details li {
   .bar { width: 72px; }
 }
 @media (forced-colors: active) { .bar i { background: Highlight; } .on { stroke: Highlight; } }
+#next { margin-bottom: 40px; } #nextList { list-style: none; padding: 0; margin: 8px 0 12px; }
+#nextList button { font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--line); width: 100%; min-height: 48px; padding: 10px 4px; text-align: left; cursor: pointer; display: grid; grid-template-columns: 8.5rem 1fr auto; gap: 2px 16px; align-items: baseline; }
+#nextList button:hover { background: var(--panel); } #nextList small { color: var(--muted); font-size: .875rem; }
+@media (max-width: 800px) { #next { margin-bottom: 28px; } #nextList button { grid-template-columns: 7.5rem 1fr; } #nextList small { grid-column: 2; } }

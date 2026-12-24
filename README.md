@@ -12,13 +12,17 @@ Serve this folder and open it:
 npx http-server .
 ```
 
-Start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number, or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite.
+It opens on what you can hear next, using the area of your time zone until you give it a place. You can also start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number (its frequency and mode are filled in), or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite.
 
 Set your station with a city, a grid square, coordinates or your browser's location. The city list ships with the page, and your location and settings stay in your browser.
 
 For a real satellite the page counts down to the next pass you can hear. During a pass it shows where to point the antenna, updated every second. Any upcoming pass can be saved as a calendar event.
 
-## Use the library
+## Run a ground station
+
+The [Python library](python/) lists the next passes, points a rotator and corrects a receiver for Doppler through Hamlib.
+
+## Use the JavaScript library
 
 Plain JavaScript modules with no install step and no dependencies to fetch. They work in browsers and Node 20 or later.
 
@@ -49,6 +53,8 @@ upgrades(orbit, setup, { hours: 48 });  // one change at a time, best first
 | LoRa limits | Semtech SX1276 datasheet |
 | FSK and PSK limits | Typical textbook Eb/N0, plus 2 dB for a real receiver |
 | FM voice limit | A handheld with -121 dBm sensitivity |
+| Signals heard lately (`satellites.json`) | AMSAT and USRadioguy, December 2026 |
+| All other signals (`radios.json`) | [SatNOGS DB](https://db.satnogs.org), CC BY-SA 4.0, shortened. Rebuild it with `python3 tools/radios.py` |
 | Cities | [Natural Earth](https://www.naturalearthdata.com), public domain |
 | Antenna gains, listed satellite powers | Typical values and estimates |
 
@@ -64,4 +70,4 @@ They check the SGP4 reference case, pass times against a one-second search, Dopp
 
 ## License
 
-MIT. Built with Claude, Anthropic's AI model.
+MIT, except `radios.json`, which is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) from SatNOGS DB. Built with Claude, Anthropic's AI model.
