@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pass margin: will your ground station hear that satellite?</title>
+<meta name="description" content="Pass predictions with a link budget for every second of the pass, for CubeSat teams and radio amateurs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 25C8 4 24 4 29 25' fill='none' stroke='%23b84a0c' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="brand">Pass margin</p>
+  <a href="https://github.com/DarshanKumar2004/pass-margin">Code on GitHub</a>
+</header>
+<main>
+  <form id="setup" autocomplete="off">
+    <fieldset>
+      <legend>Satellite</legend>
+      <label>Signal<select id="preset"></select></label>
+      <div data-for="planned" class="pair">
+        <label>Altitude, km<input id="altitude" type="number" min="200" max="2000" step="10"></label>
+        <label>Inclination, °<input id="inclination" type="number" min="0" max="180" step="0.1"></label>
+      </div>
+      <label data-for="catalog">Catalog number<input id="norad" type="number" min="1" step="1" placeholder="25544"></label>
+      <label data-for="paste">Orbit data<textarea id="orbitText" rows="4" spellcheck="false" placeholder="Paste a two-line element set"></textarea></label>
+      <p id="orbitNote" class="note" role="status"></p>
+      <div class="pair">
+        <label>Downlink, MHz<input id="mhz" type="number" min="30" max="3000" step="any"></label>
+        <label>Power, W<input id="watts" type="number" min="0.001" max="100" step="any"></label>
+      </div>
+      <label>Transmission<select id="mode"></select></label>
+      <div data-mode="lora" class="pair">
+        <label>Spreading factor<select id="sf"></select></label>
+        <label>Bandwidth<select id="bw"><option value="31250">31.25 kHz</option><option value="62500">62.5 kHz</option><option value="125000">125 kHz</option><option value="250000">250 kHz</option></select></label>
+      </div>
+      <label data-mode="gfsk bpsk coded">Bits per second<input id="baud" type="number" min="50" max="1000000" step="any"></label>
+      <label>Satellite antenna<select id="pol"><option value="linear">Linear (monopole, dipole)</option><option value="circular">Circular (turnstile, helix, patch)</option></select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Ground station</legend>
+      <div class="pair">
+        <label>Latitude<input id="lat" type="number" min="-90" max="90" step="any"></label>
+        <label>Longitude<input id="lon" type="number" min="-180" max="180" step="any"></label>
+      </div>
+      <button type="button" id="locate" class="quiet">Use my location</button>
+      <p id="placeNote" class="note" role="status">Your location stays in this browser.</p>
+      <label>Antenna<select id="antenna"></select></label>
+      <label>Radio noise around it<select id="place"></select></label>
+      <div class="pair">
+        <label>Cable loss, dB<input id="cable" type="number" min="0" max="20" step="0.1"></label>
+        <label>Receiver noise figure, dB<input id="nf" type="number" min="0" max="20" step="0.1"></label>
+      </div>
+      <label>Ignore passes below, °<input id="mask" type="number" min="0" max="60" step="1"></label>
+      <label class="check"><input id="preamp" type="checkbox">Preamp at the antenna</label>
+      <label class="check"><input id="doppler" type="checkbox">Radio retunes for Doppler</label>
+    </fieldset>
+  </form>
+
+  <div class="results">
+    <section aria-live="polite" class="answer">
+      <h1 id="headline">Working out the passes</h1>
+      <p id="sub"></p>
+      <a class="jump" href="#setup">Change the satellite or station</a>
+    </section>
+
+    <section id="passView" aria-labelledby="passTitle">
+      <h2 id="passTitle"></h2>
+      <div class="views">
+        <figure class="strip">
+          <figcaption>Signal margin, dB. The signal decodes above zero.</figcaption>
+          <svg id="marginChart" role="img"></svg>
+          <figcaption>Doppler shift, kHz</figcaption>
+          <svg id="dopplerChart" role="img"></svg>
+          <input id="cursor" type="range" min="0" value="0" aria-label="Moment in the pass">
+        </figure>
+        <figure class="sky">
+          <figcaption>Path across the sky. The center is overhead.</figcaption>
+          <svg id="skyChart" role="img" viewBox="-120 -120 240 240"></svg>
+        </figure>
+      </div>
+      <div class="ledger">
+        <h3 id="ledgerTitle"></h3>
+        <table id="ledger"><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section>
+      <h2>What would help</h2>
+      <p class="note" id="upNote"></p>
+      <ol id="upgrades"></ol>
+    </section>
+
+    <section>
+      <h2 id="listTitle">Passes in the next 48 hours</h2>
+      <div class="scroll"><table id="passes"><thead><tr><th>Rises</th><th>Highest</th><th>In view</th><th>Heard</th><th><span class="sr">Share of the pass heard</span></th><th>Best margin</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <details>
+      <summary>How this is worked out, and what it leaves out</summary>
+      <ul>
+        <li>Orbits come from CelesTrak and are run forward with SGP4. Real pass times drift by seconds within a few days and more after that.</li>
+        <li>Noise is the ITU-R P.372 median for each kind of place plus the galaxy, then cable, preamp and receiver. ITU gives the man-made part up to 250 MHz. Above that this page extends the same line, so UHF noise is an estimate, and one noisy power supply nearby can add 10 dB.</li>
+        <li>Antenna gains are typical figures. Whips and turnstiles use free-space shapes, and aimed antennas are assumed to point well.</li>
+        <li>LoRa limits are from the Semtech SX1276 datasheet. The other limits are typical textbook values plus 2 dB for a real receiver.</li>
+        <li>A linear antenna on a tumbling satellite is counted as a steady 3 dB loss. In practice the signal fades in and out. Hills, trees, rain and the ionosphere are left out.</li>
+        <li>Satellite powers in the list are estimates, so change them if you know better. This page can't tell if a satellite is switched on today.</li>
+      </ul>
+      <p>Built with Claude, Anthropic's AI model. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT).</p>
+    </details>
+  </div>
+</main>
+<div id="tip" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
