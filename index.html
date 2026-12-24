@@ -24,50 +24,65 @@
         <label>Altitude, km<input id="altitude" type="number" min="200" max="2000" step="10"></label>
         <label>Inclination, °<input id="inclination" type="number" min="0" max="180" step="0.1"></label>
       </div>
-      <label data-for="catalog">Catalog number<input id="norad" type="number" min="1" step="1" placeholder="25544"></label>
+      <div data-for="catalog" class="find">
+        <label>Name or catalog number<input id="findText" type="search" enterkeyhint="search" placeholder="CAPE-1 or 31130"></label>
+        <button type="button" id="find" class="quiet">Find</button>
+      </div>
+      <ul data-for="catalog" id="found" class="picks"></ul>
+      <input id="norad" type="hidden">
       <label data-for="paste">Orbit data<textarea id="orbitText" rows="4" spellcheck="false" placeholder="Paste a two-line element set"></textarea></label>
       <p id="orbitNote" class="note" role="status"></p>
-      <div class="pair">
-        <label>Downlink, MHz<input id="mhz" type="number" min="30" max="3000" step="any"></label>
-        <label>Power, W<input id="watts" type="number" min="0.001" max="100" step="any"></label>
-      </div>
-      <label>Transmission<select id="mode"></select></label>
-      <div data-mode="lora" class="pair">
-        <label>Spreading factor<select id="sf"></select></label>
-        <label>Bandwidth<select id="bw"><option value="31250">31.25 kHz</option><option value="62500">62.5 kHz</option><option value="125000">125 kHz</option><option value="250000">250 kHz</option></select></label>
-      </div>
-      <label data-mode="gfsk bpsk coded">Bits per second<input id="baud" type="number" min="50" max="1000000" step="any"></label>
-      <label>Satellite antenna<select id="pol"><option value="linear">Linear (monopole, dipole)</option><option value="circular">Circular (turnstile, helix, patch)</option></select></label>
     </fieldset>
     <fieldset>
-      <legend>Ground station</legend>
-      <div class="pair">
-        <label>Latitude<input id="lat" type="number" min="-90" max="90" step="any"></label>
-        <label>Longitude<input id="lon" type="number" min="-180" max="180" step="any"></label>
-      </div>
+      <legend>Where you are</legend>
+      <label>City, grid square or coordinates<input id="where" type="search" enterkeyhint="search" placeholder="Houston, EL29 or 29.76, -95.37"></label>
+      <ul id="cities" class="picks"></ul>
       <button type="button" id="locate" class="quiet">Use my location</button>
-      <p id="placeNote" class="note" role="status">Your location stays in this browser.</p>
-      <label>Antenna<select id="antenna"></select></label>
-      <label>Radio noise around it<select id="place"></select></label>
-      <div class="pair">
-        <label>Cable loss, dB<input id="cable" type="number" min="0" max="20" step="0.1"></label>
-        <label>Receiver noise figure, dB<input id="nf" type="number" min="0" max="20" step="0.1"></label>
-      </div>
-      <label>Ignore passes below, °<input id="mask" type="number" min="0" max="60" step="1"></label>
-      <label class="check"><input id="preamp" type="checkbox">Preamp at the antenna</label>
-      <label class="check"><input id="doppler" type="checkbox">Radio retunes for Doppler</label>
+      <p id="placeNote" class="note" role="status"></p>
+      <input id="placeName" type="hidden"><input id="lat" type="hidden"><input id="lon" type="hidden">
     </fieldset>
+    <details id="radio">
+      <summary>Radio and antennas</summary>
+      <div class="fields">
+        <h3>On the satellite</h3>
+        <div class="pair">
+          <label>Downlink, MHz<input id="mhz" type="number" min="30" max="3000" step="any" required></label>
+          <label>Power, W<input id="watts" type="number" min="0.001" max="100" step="any" required></label>
+        </div>
+        <label>Transmission<select id="mode"></select></label>
+        <div data-mode="lora" class="pair">
+          <label>Spreading factor<select id="sf"></select></label>
+          <label>Bandwidth<select id="bw"><option value="31250">31.25 kHz</option><option value="62500">62.5 kHz</option><option value="125000">125 kHz</option><option value="250000">250 kHz</option></select></label>
+        </div>
+        <label data-mode="gfsk bpsk coded">Bits per second<input id="baud" type="number" min="50" max="1000000" step="any" required></label>
+        <label>Satellite antenna<select id="pol"><option value="linear">Linear (monopole, dipole)</option><option value="circular">Circular (turnstile, helix, patch)</option></select></label>
+        <h3>On the ground</h3>
+        <label>Antenna<select id="antenna"></select></label>
+        <label>Radio noise around it<select id="place"></select></label>
+        <div class="pair">
+          <label>Cable loss, dB<input id="cable" type="number" min="0" max="20" step="0.1" required></label>
+          <label>Receiver noise figure, dB<input id="nf" type="number" min="0" max="20" step="0.1" required></label>
+        </div>
+        <label>Ignore passes below, °<input id="mask" type="number" min="0" max="60" step="1" required></label>
+        <label class="check"><input id="preamp" type="checkbox">Preamp at the antenna</label>
+        <label class="check"><input id="doppler" type="checkbox">Radio retunes for Doppler</label>
+      </div>
+    </details>
   </form>
 
   <div class="results">
-    <section aria-live="polite" class="answer">
-      <h1 id="headline">Working out the passes</h1>
+    <section class="answer">
+      <h1 id="headline" aria-live="polite">Working out the passes</h1>
       <p id="sub"></p>
-      <a class="jump" href="#setup">Change the satellite or station</a>
+      <p id="live" hidden></p>
     </section>
 
     <section id="passView" aria-labelledby="passTitle">
-      <h2 id="passTitle"></h2>
+      <div class="passHead">
+        <h2 id="passTitle"></h2>
+        <button type="button" id="follow" class="quiet" hidden>Follow live</button>
+        <a id="calendar" class="quiet" hidden>Add to calendar</a>
+      </div>
       <div class="views">
         <figure class="strip">
           <figcaption>Signal margin, dB. The signal decodes above zero.</figcaption>
@@ -108,7 +123,7 @@
         <li>A linear antenna on a tumbling satellite is counted as a steady 3 dB loss. In practice the signal fades in and out. Hills, trees, rain and the ionosphere are left out.</li>
         <li>Satellite powers in the list are estimates, so change them if you know better. This page can't tell if a satellite is switched on today.</li>
       </ul>
-      <p>Built with Claude, Anthropic's AI model. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT).</p>
+      <p>Built with Claude, Anthropic's AI model. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT). City list from <a href="https://www.naturalearthdata.com">Natural Earth</a> (public domain).</p>
     </details>
   </div>
 </main>
