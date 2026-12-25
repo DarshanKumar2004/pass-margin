@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name that satellite: find out what your radio recorded</title>
+<meta name="description" content="Drop in a radio recording and find out which satellite is in it, from the way its frequency drifts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M22 3C22 14 10 18 10 29' fill='none' stroke='%23b84a0c' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="identify.css">
+</head>
+<body>
+<header class="top">
+  <p class="brand">Name that satellite</p>
+  <nav><a href="./">Pass margin</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
+</header>
+<main>
+  <form id="setup" autocomplete="off">
+    <fieldset>
+      <legend>Your recording</legend>
+      <label id="drop" for="file"><strong>Drop a recording here</strong><span>or choose a file. WAV from SDR#, SDR++, HDSDR or gqrx, or raw samples such as .cf32. It stays on your computer.</span></label>
+      <input id="file" type="file" class="sr">
+      <button type="button" id="example" class="quiet">Try a made-up recording</button>
+    </fieldset>
+    <fieldset id="missing" hidden>
+      <legend>What the file does not say</legend>
+      <label data-need="start">Began at, UTC<input id="start" type="datetime-local" step="1"></label>
+      <label data-need="hz">Tuned to, MHz<input id="mhz" type="number" min="1" max="20000" step="any"></label>
+      <label data-need="rate">Samples per second<input id="rate" type="number" min="8000" step="any"></label>
+      <button class="quiet">Name it</button>
+    </fieldset>
+    <fieldset>
+      <legend>Where it was recorded</legend>
+      <label>City, grid square or coordinates<input id="where" type="search" enterkeyhint="search" placeholder="Houston, EL29 or 29.76, -95.37"></label>
+      <ul id="cities" class="picks"></ul>
+      <p id="placeNote" class="note" role="status"></p>
+    </fieldset>
+    <details id="old">
+      <summary>An older recording?</summary>
+      <p class="note">Orbits change, so this needs orbits from within 14 days of the recording. Choose a CelesTrak CSV or a file of two-line elements saved around that day.</p>
+      <label>Orbit file<input id="orbitFile" type="file" accept=".csv,.txt,.tle"></label>
+    </details>
+  </form>
+
+  <div class="results">
+    <section class="answer">
+      <h1 id="headline" aria-live="polite">Which satellite did you record?</h1>
+      <p id="sub">Each satellite's signal drifts in frequency in its own way as it flies past. This compares the drift in your recording with every satellite that was above you at that moment.</p>
+      <progress id="bar" max="1" value="0" hidden></progress>
+    </section>
+    <section id="found" hidden>
+      <figure>
+        <figcaption id="caption"></figcaption>
+        <div id="picture"><canvas id="fall"></canvas><svg id="lines" preserveAspectRatio="none"></svg></div>
+        <div id="axis"><span id="from"></span><span id="to"></span></div>
+      </figure>
+    </section>
+    <section id="list" hidden>
+      <h2 id="listTitle"></h2>
+      <ul id="matches" class="picks"></ul>
+    </section>
+    <details>
+      <summary>How it works, and when it fails</summary>
+      <ul>
+        <li>The recording is split into a part that stays still and a part that follows one satellite's drift. The satellite whose drift explains the most is the answer. Nothing is decoded, so any kind of signal works.</li>
+        <li>It needs at least 45 seconds, and a few minutes is better. The drift changes fastest when the satellite is highest, so that part of the pass tells the most.</li>
+        <li>The radio must stay on one frequency. If your software corrected for Doppler, the drift is gone and there is nothing to match.</li>
+        <li>Satellites launched together can fly the same path a few seconds apart. Then it shows more than one, because the recording can't tell them apart.</li>
+        <li>In 160 simulated passes with 1,491 satellites to choose from, it put the right one first 146 times. It gave a sure answer in 94 of them, and all 94 were right. It has not been tried on a recording from a real radio yet.</li>
+        <li>Your file is read in your browser and never uploaded.</li>
+      </ul>
+      <p>Built with Claude, Anthropic's AI model. Orbits from <a href="https://celestrak.org">CelesTrak</a>, or <a href="https://db.satnogs.org">SatNOGS DB</a> when CelesTrak refuses. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT). Satellite frequencies from <a href="https://db.satnogs.org">SatNOGS DB</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, shortened into a smaller list. <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python#name-the-satellite-in-a-recording">The same thing as a command and a Python library</a>.</p>
+    </details>
+  </div>
+</main>
+<script type="module" src="identify.js"></script>
+</body>
+</html>

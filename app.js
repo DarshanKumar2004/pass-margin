@@ -103,7 +103,7 @@ async function refresh() {
   if (!$('setup').checkValidity()) {
     if ($('radio').querySelector(':invalid')) $('radio').open = true; fail('Check the highlighted settings', 'One of the values is missing or out of range.'); return; }
   const v = read(), job = ++orbitJob;
-  store.set(KEY, v);
+  store.set(KEY, { ...v, guessed });
   let orbit;
   try { orbit = await orbitFor(v); } catch (e) { if (job === orbitJob) { $('orbitNote').textContent = ''; fail('No orbit to work with yet', e.message); } return; }
   if (job !== orbitJob) return;
@@ -432,7 +432,7 @@ function showPlace(text) {
   const lat = +$('lat').value, lon = +$('lon').value, name = $('placeName').value;
   $('placeNote').textContent = text || (guessed && `Guessing ${name} from your time zone. Use your location for exact times.`) || `Using ${name ? `${name} (${plain(lat, 2)}, ${plain(lon, 2)})` : `${plain(lat, 3)}, ${plain(lon, 3)}`}. It stays in this browser.`;
 }
-let guessed = false;
+let guessed = saved?.guessed || false;
 function usePlace({ name, lat, lon }) {
   guessed = false;
   write({ placeName: name, lat: lat.toFixed(3), lon: lon.toFixed(3) });

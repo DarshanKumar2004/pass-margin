@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pass-margin"
-version = "0.3.0"
+version = "0.4.0"
 description = "Which satellites a ground station will hear next, with rotator and Doppler control through Hamlib"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = ["sgp4>=2.21"]
+
+[project.optional-dependencies]
+identify = ["numpy>=1.20"]
 
 [project.scripts]
 pass-margin = "pass_margin.cli:main"

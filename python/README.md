@@ -12,6 +12,33 @@ pass-margin track --rotator localhost:4533 --radio localhost:4532 --forever
 
 `track` works with whatever `rotctld` and `rigctld` support. It only receives, and never sets a transmit frequency. If your rotator turns past north, say so with `--az-range 0 450` and it will not unwind in the middle of a pass.
 
+## Name the satellite in a recording
+
+After a launch, or when an unknown signal turns up, this says which satellite a recording holds:
+
+```sh
+pip install "pass-margin[identify] @ git+https://github.com/DarshanKumar2004/pass-margin#subdirectory=python"
+pass-margin identify SDRSharp_20261225_041015Z_437500000Hz_IQ.wav
+```
+
+It reads the start time and tuning from the file or its name, and compares the signal's drift with every satellite that was above the station. It works on any kind of signal, since nothing is decoded. For a file that says neither, add `--start 2026-12-25T04:10:15 --mhz 437.5`, and `--rate 48000` for raw samples. In Python:
+
+```python
+from pass_margin import identify
+found = identify("pass.wav")
+if found.best:                          # None if nothing fits
+    print(found.verdict, found.best.name, found.best.hz)
+```
+
+What it needs:
+
+- At least 45 seconds, and a few minutes is better.
+- A receiver that stays on one frequency. Software that corrects for Doppler removes what this looks for.
+- A station position within 50 km, and a clock within 15 seconds.
+- Orbits from within 14 days. For an older recording pass `--orbits` a CelesTrak CSV or a file of two-line elements saved around that day.
+
+Satellites launched together can be too alike to tell apart, and then the verdict is `close` and lists them. In 160 simulated passes with 1,491 satellites to choose from, the right one came first 146 times, and all 94 `clear` answers were right. It has not been tried on a recording from a real radio yet. If you have one, an issue with the result would help.
+
 ## In your own software
 
 ```python

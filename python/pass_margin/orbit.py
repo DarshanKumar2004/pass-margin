@@ -1,5 +1,6 @@
 """Orbits: loading them from CelesTrak, and where a satellite is from a station. Times are Unix seconds."""
 import io
+import json
 import os
 import re
 import time
@@ -16,6 +17,7 @@ C = 299792.458          # km/s
 SPIN = 7.292115e-5      # Earth's rotation, rad/s
 FLAT = 1 / 298.257223563
 RADIUS = 6378.137
+SATNOGS = "https://db.satnogs.org/api/tle/?format=json"
 URL = "https://celestrak.org/NORAD/elements/gp.php?{}&FORMAT=csv"
 # Fields the sgp4 package reads but the orbit does not depend on.
 BOOKKEEPING = {"EPHEMERIS_TYPE": 0, "CLASSIFICATION_TYPE": "U", "ELEMENT_SET_NO": 999, "REV_AT_EPOCH": 0, "OBJECT_ID": "",
@@ -47,6 +49,23 @@ class Orbit:
             sat = Satrec()
             omm.initialize(sat, {**BOOKKEEPING, **fields})
             found.append(cls(fields["OBJECT_NAME"], sat))
+        return found
+
+    @classmethod
+    def from_file(cls, text):
+        """Every orbit in a CelesTrak CSV or a file of two-line element sets."""
+        if "MEAN_MOTION" in text.split("\n", 1)[0]:
+            return cls.from_csv(text)
+        lines, found = [line.rstrip() for line in text.splitlines()], []
+        for i in range(len(lines) - 1):
+            if lines[i].startswith("1 ") and lines[i + 1].startswith("2 "):
+                name = lines[i - 1].removeprefix("0 ").strip() if i and not lines[i - 1].startswith("2 ") else None
+                try:
+                    found.append(cls.from_tle(lines[i], lines[i + 1], name))
+                except ValueError:
+                    continue
+        if not found:
+            raise ValueError("There are no orbits in that file.")
         return found
 
     def look(self, station, t):
@@ -110,6 +129,26 @@ def fetch(query):
     if age is not None:
         return path.read_text()
     raise ConnectionError(f"{problem}, and there is no saved orbit for {query}.")
+
+
+def satnogs():
+    """Orbits of the satellites SatNOGS follows, as two-line element sets. Kept on disk for 6 hours."""
+    path = _cache() / "satnogs.tle"
+    age = time.time() - path.stat().st_mtime if path.exists() else None
+    if age is None or age > KEEP:
+        try:
+            request = urllib.request.Request(SATNOGS, headers={"User-Agent": "pass-margin"})
+            with urllib.request.urlopen(request, timeout=60) as reply:
+                rows = json.load(reply)
+            text = "".join(f"{r['tle0'].removeprefix('0 ').strip()}\n{r['tle1']}\n{r['tle2']}\n" for r in rows)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            part = path.with_suffix(f".{os.getpid()}")
+            part.write_text(text)
+            part.replace(path)
+        except (OSError, ValueError, KeyError) as error:
+            if age is None:
+                raise ConnectionError(f"SatNOGS could not be read ({error}).") from error
+    return path.read_text()
 
 
 def orbits(numbers):

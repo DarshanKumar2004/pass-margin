@@ -1,0 +1,17 @@
+.top nav { display: flex; gap: 18px; white-space: nowrap; }
+#drop { border: 1.5px dashed var(--lost); border-radius: 6px; padding: 22px 16px; gap: 6px; cursor: pointer; background: var(--panel); }
+#drop strong { color: var(--ink); font-size: 1.0625rem; font-weight: 600; }
+#drop:hover, #drop.over, #file:focus-visible + #drop { border-color: var(--heard); }
+fieldset:has(#file:focus-visible) #drop { outline: 2px solid var(--heard); outline-offset: 2px; }
+#old { border: 0; padding: 0; } #old > * + * { margin-top: 10px; }
+#bar { appearance: none; width: 100%; max-width: 480px; height: 8px; margin-top: 18px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; display: block; }
+#bar::-webkit-progress-bar { background: var(--line); } #bar::-webkit-progress-value { background: var(--heard); } #bar::-moz-progress-bar { background: var(--heard); }
+#picture { position: relative; height: clamp(260px, 42vw, 440px); margin-top: 8px; background: #0b1519; border-radius: 4px; overflow: hidden; }
+#picture canvas, #picture svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#lines path { fill: none; stroke: #ff9a52; stroke-width: 1.75; vector-effect: non-scaling-stroke; }
+#axis { display: flex; justify-content: space-between; font-size: .875rem; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+#matches { max-width: 680px; }
+#matches button { display: grid; grid-template-columns: minmax(0, 1fr) 110px 3.2rem; gap: 2px 16px; align-items: center; }
+#matches small { grid-column: 1; } #matches .bar { width: 100%; } #matches .share { text-align: right; font-variant-numeric: tabular-nums; }
+#matches button[aria-pressed="true"] { box-shadow: inset 3px 0 var(--heard); padding-left: 12px; }
+@media (max-width: 800px) { #matches button { grid-template-columns: minmax(0, 1fr) 72px 3.2rem; } }

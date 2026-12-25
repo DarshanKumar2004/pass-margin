@@ -2,8 +2,10 @@ import { budget } from './link.js';
 import { findPasses, look } from './passes.js';
 export * from './link.js';
 export { readPlace, readCities, searchCities } from './places.js';
+export { identify } from './identify.js';
+export { openRecording, fromName } from './recording.js';
 export { passEvent } from './calendar.js';
-export { readOrbit, plannedOrbit, look, findPasses } from './passes.js';
+export { readOrbit, readOrbits, plannedOrbit, look, findPasses } from './passes.js';
 
 /** Runs the link budget through a pass. step is in seconds. */
 export function runPass(pass, orbit, setup, step = 1) {
