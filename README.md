@@ -12,15 +12,28 @@ Serve this folder and open it:
 npx http-server .
 ```
 
-It opens on what you can hear next, using the area of your time zone until you give it a place. You can also start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number (its frequency and mode are filled in), or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite. If CelesTrak refuses, the page uses `orbits.csv`, rebuilt with `tools/orbits.py`.
+It opens on what you can hear next, using the area of your time zone until you give it a place. You can also start with a CubeSat you are planning (altitude and inclination), pick a known satellite, find another by name or catalog number (its frequency and mode are filled in), or paste a two-line element set. Orbits are loaded from [CelesTrak](https://celestrak.org) by your browser, at most once every 6 hours for each satellite. If CelesTrak refuses, the pages use `orbits.csv` and `active.tle` (from SatNOGS DB), rebuilt with `tools/orbits.py`.
 
 Set your station with a city, a grid square, coordinates or your browser's location. The city list ships with the page, and your location and settings stay in your browser.
 
 For a real satellite the page counts down to the next pass you can hear. During a pass it shows where to point the antenna, updated every second. Any upcoming pass can be saved as a calendar event.
 
+## Name the satellite in a recording
+
+`identify.html` takes a radio recording and says which satellite is in it. It needs only the file and your place: the start time and the tuning come from the file or its name. Each satellite's signal drifts in its own way as it flies past, so the page compares the recording with every satellite that was up. Nothing is decoded and nothing is uploaded.
+
+In code:
+
+```js
+import { openRecording, identify, readOrbits } from './src/index.js';
+const found = await identify(await openRecording(file), { lat: 30.22, lon: -92.02 }, readOrbits(celestrakCsv));
+found.verdict;          // 'clear', 'close', 'weak' or 'none'
+found.matches[0].name;
+```
+
 ## Run a ground station
 
-The [Python library](python/) lists the next passes, points a rotator and corrects a receiver for Doppler through Hamlib.
+The [Python library](python/) lists the next passes, points a rotator and corrects a receiver for Doppler through Hamlib, and names the satellite in a recording.
 
 ## Use the JavaScript library
 
@@ -70,4 +83,4 @@ They check the SGP4 reference case, pass times against a one-second search, Dopp
 
 ## License
 
-MIT, except `radios.json`, which is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) from SatNOGS DB. Built with Claude, Anthropic's AI model.
+MIT, except `radios.json` and `active.tle`, which are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) from SatNOGS DB. Built with Claude, Anthropic's AI model.

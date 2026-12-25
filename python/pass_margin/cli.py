@@ -2,7 +2,8 @@
 import argparse
 import sys
 import warnings
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
 
 from .hamlib import Radio, Rotator, track
 from .link import ANTENNAS, PLACES
@@ -19,6 +20,36 @@ def show(found):
     for p in found:
         print(f"{clock(p.start):<13} {p.signal.name:<34} {p.signal.mhz:>8.3f} {p.elevation:>6.0f}° "
               f"{int(p.heard // 60):>3}m{int(p.heard % 60):02d}s {p.best:>+5.1f} dB")
+
+
+def name_it(args, station):
+    try:
+        from .identify import Orbit, identify, open_recording
+    except ImportError:
+        raise ValueError("Naming a recording needs numpy: pip install numpy") from None
+    start = None
+    if args.start:
+        start = datetime.fromisoformat(args.start.replace("Z", "+00:00"))
+        start = (start if start.tzinfo else start.replace(tzinfo=timezone.utc)).timestamp()
+    rec = open_recording(args.file, args.rate, start, args.mhz and args.mhz * 1e6)
+    zones = [0.0]
+    if rec.start is not None and rec.zone != "utc":  # the name may hold this computer's own time
+        zones.append(datetime.fromtimestamp(rec.start).astimezone().utcoffset().total_seconds() / 3600)
+    orbits = Orbit.from_file(Path(args.orbits).read_text()) if args.orbits else None
+    found = identify(rec, station, orbits, zones=zones, progress=lambda text: print(text, file=sys.stderr))
+    began = datetime.fromtimestamp(found.start, timezone.utc)
+    print(f"{rec.seconds / 60:.1f} minutes at {rec.hz / 1e6:.4f} MHz from {began:%Y-%m-%d %H:%M:%S} UTC. {found.tried} satellites were up.")
+    if found.verdict == "none":
+        print("No signal in it moves the way a satellite's does.")
+        return 1
+    print({"clear": f"This is {found.matches[0].name}.", "close": "One of these. The recording cannot tell them apart:",
+           "weak": "Something moves, but it does not keep to any satellite's path. The nearest ones:"}[found.verdict])
+    if found.verdict == "close" and found.best.on_list and sum(m.on_list for m in found.rivals) == 1:
+        print(f"Only {found.best.name} is listed on this frequency, so it is the likely one.")
+    for m in found.matches[:5]:
+        signal = f"{m.listed[3] or m.listed[1]} at {m.listed[0]:.4f} MHz" if m.listed else "no signal listed"
+        print(f"  {m.score:4.0%}  {m.name:<26} {m.norad:>6}  sends on {m.hz / 1e6:.4f} MHz  (SatNOGS: {signal})")
+    return 0 if found.best else 1
 
 
 def main(argv=None):
@@ -39,6 +70,12 @@ def main(argv=None):
     h.add_argument("lon", nargs="?", type=float)
     h.add_argument("--antenna", choices=ANTENNAS)
     h.add_argument("--place", choices=PLACES)
+    i = commands.add_parser("identify", help="name the satellite in a recording")
+    i.add_argument("file", help="a WAV file, or raw samples such as .cf32")
+    i.add_argument("--start", metavar="UTC", help="when it began, such as 2026-12-25T03:10:00, if the file does not say")
+    i.add_argument("--mhz", type=float, help="what the receiver was tuned to, if the file does not say")
+    i.add_argument("--rate", type=float, help="samples per second, for raw files")
+    i.add_argument("--orbits", metavar="FILE", help="CelesTrak CSV or two-line elements from the day of the recording, if it is more than a few days old")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv or ["next"])
     warnings.showwarning = lambda message, *_, **__: print(message, file=sys.stderr)
@@ -51,6 +88,8 @@ def main(argv=None):
             print(f"Saved {station.lat:.4f}, {station.lon:.4f} to {station.save()}")
             return 0
         station = Station.here()
+        if args.command == "identify":
+            return name_it(args, station)
         if args.command == "next":
             found = upcoming(station, args.signals, hours=args.hours)
             show(found) if found else print(f"Nothing to hear in the next {args.hours:g} hours.")

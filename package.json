@@ -1,11 +1,11 @@
 {
   "name": "pass-margin",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Satellite pass predictions with a link budget for every second of the pass",
   "type": "module",
   "license": "MIT",
   "exports": "./src/index.js",
-  "files": ["src", "vendor", "cities.txt", "satellites.json", "radios.json", "orbits.csv"],
+  "files": ["src", "vendor", "cities.txt", "satellites.json", "radios.json", "orbits.csv", "active.tle"],
   "scripts": { "test": "node --test test/*.test.js", "start": "npx http-server -c-1 ." },
   "engines": { "node": ">=20" }
 }

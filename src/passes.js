@@ -27,6 +27,21 @@ export function readOrbit(text) {
   return finish(rec, at > 0 ? lines[at - 1].replace(/^0 /, '').trim() : `Satellite ${+one.slice(2, 7) || one.slice(2, 7)}`);
 }
 
+const catalogNumber = text => { // five characters, where a letter stands for 10 and up, without I and O
+  const at = 'ABCDEFGHJKLMNPQRSTUVWXYZ'.indexOf(text[0]);
+  return at < 0 ? +text : (at + 10) * 10000 + +text.slice(1);
+};
+/** Every orbit in a CelesTrak CSV or a file of two-line element sets, each with its catalog number as norad. Rows that cannot be used are left out. */
+export function readOrbits(text) {
+  const [head, ...rows] = text.trim().split(/\r?\n/), id = head.split(',').indexOf('NORAD_CAT_ID');
+  if (id < 0) {
+    const lines = [head, ...rows], sets = lines.flatMap((l, i) => l.startsWith('1 ') && lines[i + 1]?.startsWith('2 ') ? [i] : []);
+    if (!sets.length) throw new Error('There are no orbits in that file.');
+    return sets.flatMap(i => { try { return [{ ...readOrbit(lines.slice(Math.max(0, i - 1), i + 2).join('\n')), norad: catalogNumber(lines[i].slice(2, 7)) }]; } catch { return []; } });
+  }
+  return rows.flatMap(row => { try { return [{ ...readOrbit(`${head}\n${row}`), norad: +row.split(',')[id] }]; } catch { return []; } });
+}
+
 function fromOmm(omm) {
   for (const k of ['EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'BSTAR', 'NORAD_CAT_ID'])
     if (omm[k] === undefined || omm[k] === '') throw new Error(`The orbit data has no ${k}.`);
