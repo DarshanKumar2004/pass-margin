@@ -31,9 +31,19 @@ found.verdict;          // 'clear', 'close', 'weak' or 'none'
 found.matches[0].name;
 ```
 
+## Correct an orbit from your recordings
+
+In the first days after a launch, published orbits can be minutes wrong. `refine.html` takes recordings of your satellite and moves its orbit until the Doppler shift fits all of them, then gives you corrected two-line elements and the next pass times.
+
+```js
+import { refine, toTle } from './src/index.js';
+const fixed = await refine(readOrbit(tle), [await openRecording(a), await openRecording(b)], { lat: 30.22, lon: -92.02 });
+if (fixed.ok) { toTle(fixed.orbit); fixed.late(Date.now()); fixed.unsure(Date.now()); }  // seconds
+```
+
 ## Run a ground station
 
-The [Python library](python/) lists the next passes, points a rotator and corrects a receiver for Doppler through Hamlib, and names the satellite in a recording.
+The [Python library](python/) lists the next passes, points a rotator and corrects a receiver for Doppler through Hamlib, names the satellite in a recording and corrects an orbit from recordings.
 
 ## Use the JavaScript library
 
@@ -79,7 +89,7 @@ Fading, terrain, rain and the ionosphere are left out. It has not been checked a
 npm test
 ```
 
-They check the SGP4 reference case, pass times against a one-second search, Doppler against the rate of change of distance, and link budgets worked by hand.
+They check the SGP4 reference case, pass times against a one-second search, Doppler against the rate of change of distance, link budgets worked by hand, and the recording tools on simulated passes.
 
 ## License
 

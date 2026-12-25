@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix that orbit: correct a satellite's orbit from your own recordings</title>
+<meta name="description" content="Drop in recordings of your satellite and get its orbit corrected, so your antenna points the right way on the next pass.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='6' fill='none' stroke='%23b84a0c' stroke-width='3.5' transform='rotate(-30 16 16)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="identify.css">
+</head>
+<body>
+<header class="top">
+  <p class="brand">Fix that orbit</p>
+  <nav><a href="./">Pass margin</a> <a href="identify.html">Name that satellite</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
+</header>
+<main>
+  <form id="setup" autocomplete="off">
+    <fieldset>
+      <legend>Recordings of one satellite</legend>
+      <label id="drop" for="file"><strong>Drop recordings here</strong><span>or choose files. Two passes hours apart do far better than one. They stay on your computer.</span></label>
+      <input id="file" type="file" class="sr" multiple>
+      <ul id="files" class="picks"></ul>
+      <button type="button" id="example" class="quiet">Try a made-up launch</button>
+    </fieldset>
+    <fieldset>
+      <legend>Its orbit so far</legend>
+      <label>Name or catalog number<input id="which" type="search" enterkeyhint="search" placeholder="AO-91 or 43017"></label>
+      <ul id="satellites" class="picks"></ul>
+      <p id="orbitNote" class="note" role="status"></p>
+      <details id="paste"><summary>Paste an orbit</summary><label>Two-line element set, such as the one your launch provider sent<textarea id="orbitText" rows="4" spellcheck="false"></textarea></label></details>
+    </fieldset>
+    <fieldset>
+      <legend>Where they were recorded</legend>
+      <label>City, grid square or coordinates<input id="where" type="search" enterkeyhint="search" placeholder="Houston, EL29 or 29.76, -95.37"></label>
+      <ul id="cities" class="picks"></ul>
+      <p id="placeNote" class="note" role="status"></p>
+    </fieldset>
+  </form>
+
+  <div class="results">
+    <section class="answer">
+      <h1 id="headline" aria-live="polite">Is your satellite late?</h1>
+      <p id="sub">In the first days after a launch, published orbits can be minutes wrong, and an antenna that follows them points at empty sky. This moves the orbit onto what you heard and gives you a corrected one to load.</p>
+      <progress id="bar" max="1" value="0" hidden></progress>
+    </section>
+    <section id="orbit" hidden>
+      <h2>Corrected orbit</h2>
+      <pre id="tle" tabindex="0"></pre>
+      <div class="acts"><button type="button" id="copy" class="quiet">Copy</button> <a id="save" class="quiet">Save as a file</a></div>
+      <p class="note" id="good"></p>
+    </section>
+    <section id="heard" hidden>
+      <h2>What was heard</h2>
+      <p class="note">The solid lines are the corrected orbit. The dashed line is the orbit you started with.</p>
+      <div id="pictures"></div>
+    </section>
+    <section id="next" hidden>
+      <h2>Next passes</h2>
+      <div class="scroll"><table><thead><tr><th>Rises</th><th>Highest</th><th>Against the old orbit</th><th>Good to about</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <details>
+      <summary>How it works, and when it fails</summary>
+      <ul>
+        <li>A satellite's Doppler shift shows when it came closest and how fast it went by. The fit changes the orbit until its Doppler lies on the signal in every recording. The frequency can be off, because that is fitted too.</li>
+        <li>One pass fixes when the satellite comes by. Passes hours apart also fix how long each turn takes, so the orbit stays good for days.</li>
+        <li>It looks up to 10 minutes early or late, and changes the timing, the turns per day, and the plane and its tilt. The orbit's shape and drag stay as given.</li>
+        <li>In a crowded launch, make sure the recordings are of your own satellite. A neighbour on nearly the same path fits too.</li>
+        <li>The radio must stay on one frequency. If your software corrected for Doppler, there is nothing left to fit.</li>
+        <li>In 60 simulated tests with two passes 6 to 24 hours apart, the corrected orbit was within 2 seconds of the true one a day later. With one pass it was up to 6 minutes off, about as uncertain as the page says. It has not been tried on a recording from a real radio yet.</li>
+      </ul>
+      <p>Built with Claude, Anthropic's AI model. Orbits from <a href="https://celestrak.org">CelesTrak</a>, or <a href="https://db.satnogs.org">SatNOGS DB</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) when CelesTrak refuses. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT). <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python#correct-an-orbit-from-recordings">The same thing as a command and a Python library</a>.</p>
+    </details>
+  </div>
+</main>
+<script type="module" src="refine.js"></script>
+</body>
+</html>

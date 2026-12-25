@@ -39,6 +39,24 @@ What it needs:
 
 Satellites launched together can be too alike to tell apart, and then the verdict is `close` and lists them. In 160 simulated passes with 1,491 satellites to choose from, the right one came first 146 times, and all 94 `clear` answers were right. It has not been tried on a recording from a real radio yet. If you have one, an issue with the result would help.
 
+## Correct an orbit from recordings
+
+If your satellite comes early or late against its published orbit, as often happens after a launch, record it and let this move the orbit onto what you heard:
+
+```sh
+pass-margin refine 43017 pass1.wav pass2.wav > corrected.tle   # or a file with the orbit you were given
+pass-margin refine launch.tle pass1.wav pass2.wav --late 900    # look up to 15 minutes early and late
+```
+
+```python
+from pass_margin import refine
+fixed = refine(orbit, ["pass1.wav", "pass2.wav"])
+if fixed.ok:
+    print(fixed.tle(), fixed.late(t), fixed.unsure(t))   # seconds late against the old orbit, and how sure
+```
+
+Two passes some hours apart do far better than one. In 60 simulated tests with two passes 6 to 24 hours apart, judged against orbits measured on another day, the corrected orbit was within 2 seconds a day later. With one pass it was up to 6 minutes off, and `unsure` says so. All 40 recordings of noise, voice, ground signals or a different satellite were refused, but a neighbour from the same launch on nearly the same path can fit. The orbit's shape and drag stay as given. It has not been tried on a recording from a real radio yet.
+
 ## In your own software
 
 ```python

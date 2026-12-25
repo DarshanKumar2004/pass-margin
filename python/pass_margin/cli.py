@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .hamlib import Radio, Rotator, track
 from .link import ANTENNAS, PLACES
+from .orbit import Orbit, orbits as load
 from .passes import upcoming
 from .station import Station
 
@@ -52,6 +53,31 @@ def name_it(args, station):
     return 0 if found.best else 1
 
 
+def correct(args, station):
+    try:
+        from .refine import refine
+    except ImportError:
+        raise ValueError("Correcting an orbit needs numpy: pip install numpy") from None
+    if args.orbit.isdigit():
+        orbit = next(iter(load([int(args.orbit)]).values()))
+    else:
+        orbit = Orbit.from_file(Path(args.orbit).read_text())[0]
+    found = refine(orbit, args.files, station, late=args.late, progress=lambda text: print(text, file=sys.stderr))
+    for h in found.heard:
+        name = h.recording.path.name
+        if h.used:
+            print(f"{name}: {abs(h.late):.1f} s {'late' if h.late > 0 else 'early'}, sends on {h.hz / 1e6:.5f} MHz, fits to {h.miss:.0f} Hz", file=sys.stderr)
+        else:
+            print(f"{name}: not used, {h.why}", file=sys.stderr)
+    if not found.ok:
+        return 1
+    last = max(h.recording.start for h in found.heard if h.used)
+    print(f"A day after the last recording this should be good to about {2 * found.unsure(last + 86400):.0f} s."
+          + ("" if sum(h.used for h in found.heard) > 1 else " Add a recording of a later pass to do much better."), file=sys.stderr)
+    print(found.tle())
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="pass-margin", description="What this station can hear next.")
     commands = parser.add_subparsers(dest="command")
@@ -76,6 +102,10 @@ def main(argv=None):
     i.add_argument("--mhz", type=float, help="what the receiver was tuned to, if the file does not say")
     i.add_argument("--rate", type=float, help="samples per second, for raw files")
     i.add_argument("--orbits", metavar="FILE", help="CelesTrak CSV or two-line elements from the day of the recording, if it is more than a few days old")
+    r = commands.add_parser("refine", help="correct a satellite's orbit from recordings of its passes, and print it")
+    r.add_argument("orbit", help="a catalog number, or a file with the orbit you have now")
+    r.add_argument("files", nargs="+", help="recordings of the same satellite; two passes hours apart do far better than one")
+    r.add_argument("--late", type=float, default=600, metavar="SECONDS", help="how far early or late to look (600)")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv or ["next"])
     warnings.showwarning = lambda message, *_, **__: print(message, file=sys.stderr)
@@ -90,6 +120,8 @@ def main(argv=None):
         station = Station.here()
         if args.command == "identify":
             return name_it(args, station)
+        if args.command == "refine":
+            return correct(args, station)
         if args.command == "next":
             found = upcoming(station, args.signals, hours=args.hours)
             show(found) if found else print(f"Nothing to hear in the next {args.hours:g} hours.")
