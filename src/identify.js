@@ -5,8 +5,8 @@
 // more than the wrong ones, on weak signals and on any kind of modulation, without decoding anything.
 import { look } from './passes.js';
 
-const DRIFT = 2.6e-5; // the most Doppler a satellite in low orbit has, as a share of its frequency
-const WEAK = 25;      // noise alone stays under 5, and signals that hop about on the ground under 20
+export const DRIFT = 2.6e-5; // the most Doppler a satellite in low orbit has, as a share of its frequency
+export const WEAK = 25;      // noise alone stays under 5, and signals that hop about on the ground under 20
 const OLD = 14;       // days between an orbit and the recording. Past this, pass times are out by more than the search allows
 const CLIP = 8;       // one loud moment counts no more than this many times the noise
 
@@ -28,10 +28,10 @@ export function makeFft(n) {
 }
 
 const quantile = (values, q) => { const s = Float64Array.from(values).sort(), at = q * (s.length - 1), i = Math.floor(at); return s[i] + (s[Math.min(i + 1, s.length - 1)] - s[i]) * (at - i); };
-const median = values => quantile(values, 0.5);
+export const median = values => quantile(values, 0.5);
 
 /** Power over time and frequency in units of the noise: 0 is average noise, 1 its standard deviation. */
-async function spectrum(rec, binHz, rowSeconds, low, high, tell) {
+export async function spectrum(rec, binHz, rowSeconds, low, high, tell) {
   const n = Math.max(64, 2 ** Math.round(Math.log2(rec.rate / binHz))), step = rec.rate / n, real = rec.channels === 1, bins = [];
   for (let i = 0; i < (real ? n / 2 : n); i++) {
     const f = real ? i * step : (i - n / 2) * step;
@@ -68,7 +68,7 @@ async function spectrum(rec, binHz, rowSeconds, low, high, tell) {
  * Splits a spectrum into a still part and a part that follows a drift, by least squares. Along frequency a shift is a
  * turn in phase, so each spatial frequency is its own two-unknown problem with an exact answer.
  */
-class Matcher {
+export class Matcher {
   constructor(sp) {
     this.sp = sp; this.n = 2 ** Math.ceil(Math.log2(sp.cols)); this.k = this.n / 2;
     const { rows, cols, z } = sp, { n, k } = this, scale = 1 / Math.sqrt(cols);
@@ -133,6 +133,49 @@ class Matcher {
     let sum = 0, at = 0; for (let i = lo; i <= hi; i++) if (line[i] > 0) { sum += line[i]; at += i * line[i]; }
     return { offset: low + (sum ? at / sum : peak) * step - mean, width: (hi - lo) * step, line };
   }
+  /**
+   * How far the signal sits from the drift in each part of the recording, as [time, Hz]. still takes out what stays on
+   * one frequency first. That helps when a wide local station is in the way. Otherwise it is better left alone, because
+   * it also takes some of a wide signal with it and pulls the answer toward the drift given.
+   */
+  shifts(drift, parts, still) {
+    const { rows, step, times } = this.sp, { k, n } = this, mean = drift.reduce((s, d) => s + d, 0) / rows, reach = Math.min(n / 2 - 2, Math.max(3, Math.floor(1500 / step)));
+    const s = still ? this.shape(drift) : { re: new Float64Array(k), im: new Float64Array(k) }, restRe = new Float64Array(k), restIm = new Float64Array(k);
+    const turns = each => {
+      for (let r = 0; r < rows; r++) {
+        const w = 2 * Math.PI * (drift[r] - mean) / step / n, wr = Math.cos(w), wi = Math.sin(w);
+        let tr = 1, ti = 0;
+        for (let i = 0; i < k; i++) { const x = tr * wr - ti * wi; ti = tr * wi + ti * wr; tr = x; each(r, i, tr, ti); }
+      }
+    };
+    if (still) {
+      turns((r, i, c, d) => { restRe[i] -= c * s.re[i] + d * s.im[i]; restIm[i] -= c * s.im[i] - d * s.re[i]; });
+      for (let i = 0; i < k; i++) { restRe[i] = (restRe[i] + this.sumRe[i]) / rows; restIm[i] = (restIm[i] + this.sumIm[i]) / rows; }
+    }
+    // the same split of rows as numpy's array_split
+    const ends = Array.from({ length: parts }, (_, p) => (p + 1) * Math.floor(rows / parts) + Math.min(p + 1, rows % parts)), own = ends.map(() => [new Float64Array(k), new Float64Array(k)]);
+    let part = 0;
+    turns((r, i, c, d) => {
+      if (!i) while (r >= ends[part]) part++;
+      const a = this.re[r * k + i] - restRe[i], b = this.im[r * k + i] - restIm[i];
+      own[part][0][i] += c * a - d * b; own[part][1][i] += c * b + d * a;
+    });
+    if (!still) for (let i = 0; i < k; i++) { for (const o of own) { s.re[i] += o[0][i]; s.im[i] += o[1][i]; } s.re[i] /= rows; s.im[i] /= rows; }
+    const out = [];
+    own.forEach(([a, b], p) => {
+      const from = p ? ends[p - 1] : 0, count = ends[p] - from, re = new Float64Array(k), im = new Float64Array(k);
+      if (count < 2) return;
+      let power = 0;
+      for (let i = 0; i < k; i++) { const x = s.re[i] - a[i] / rows, y = s.im[i] - b[i] / rows; re[i] = a[i] * x + b[i] * y; im[i] = b[i] * x - a[i] * y; power += x * x + y * y; }
+      const line = this.inverse(re, im), value = j => line[(j + n) % n];
+      let at = -reach; for (let j = -reach; j <= reach; j++) if (value(j) > value(at)) at = j;
+      if (value(at) < 5 * Math.sqrt(count * power * 2) / n || Math.abs(at) === reach) return;
+      const bend = value(at - 1) - 2 * value(at) + value(at + 1);
+      let time = 0; for (let r = from; r < ends[p]; r++) time += times[r] / count;
+      out.push([time, (at + (bend ? 0.5 * (value(at - 1) - value(at + 1)) / bend : 0)) * step]);
+    });
+    return out;
+  }
   /** How far the signal strays from the drift, in Hz, and in how many of 16 parts of the recording it was found. */
   wander(drift, parts = 16) {
     const { rows, step } = this.sp, { k, n } = this, s = this.shape(drift), reach = Math.max(3, Math.floor(1500 / step));
@@ -164,7 +207,7 @@ class Matcher {
 }
 
 /** Doppler as a ratio at each time, from points 5 seconds apart. late is in seconds. */
-function curve(orbit, station, times, late = 0) {
+export function curve(orbit, station, times, late = 0) {
   const first = times[0], last = times[times.length - 1], n = Math.max(3, Math.floor((last - first) / 5000) + 2), h = (last - first) / (n - 1), d = new Float64Array(n);
   let top = -90;
   for (let i = 0; i < n; i++) { const s = look(orbit, station, first + i * h - late * 1000); if (!s) return null; d[i] = s.doppler; top = Math.max(top, s.elevation); }
