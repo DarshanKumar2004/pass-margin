@@ -5,9 +5,10 @@ import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import loop
 from .hamlib import Radio, Rotator, track
 from .link import ANTENNAS, PLACES
-from .orbit import Orbit, orbits as load
+from .orbit import Orbit
 from .passes import upcoming
 from .station import Station
 
@@ -20,7 +21,13 @@ def show(found):
     print(f"{'Rises':<13} {'Signal':<34} {'MHz':>8} {'Highest':>7} {'Heard':>7} {'Margin':>8}")
     for p in found:
         print(f"{clock(p.start):<13} {p.signal.name:<34} {p.signal.mhz:>8.3f} {p.elevation:>6.0f}° "
-              f"{int(p.heard // 60):>3}m{int(p.heard % 60):02d}s {p.best:>+5.1f} dB")
+              f"{int(p.heard // 60):>3}m{int(p.heard % 60):02d}s {p.best:>+5.1f} dB" + (f"  {by(p.orbit.late)}" if p.orbit.late else ""))
+    if any(p.orbit.late for p in found):
+        print("Late and early are against the published orbit, from what this station heard. The times above include it.")
+
+
+def by(late):
+    return f"{abs(late):.0f} s {'late' if late > 0 else 'early'}"
 
 
 def name_it(args, station):
@@ -59,7 +66,7 @@ def correct(args, station):
     except ImportError:
         raise ValueError("Correcting an orbit needs numpy: pip install numpy") from None
     if args.orbit.isdigit():
-        orbit = next(iter(load([int(args.orbit)]).values()))
+        orbit = loop.published(int(args.orbit))
     else:
         orbit = Orbit.from_file(Path(args.orbit).read_text())[0]
     found = refine(orbit, args.files, station, late=args.late, progress=lambda text: print(text, file=sys.stderr))
@@ -75,7 +82,39 @@ def correct(args, station):
     print(f"A day after the last recording this should be good to about {2 * found.unsure(last + 86400):.0f} s."
           + ("" if sum(h.used for h in found.heard) > 1 else " Add a recording of a later pass to do much better."), file=sys.stderr)
     print(found.tle())
+    if args.use:
+        loop.use(found)
+        print("Kept. The next passes use it while it is better than the published orbit.", file=sys.stderr)
     return 0
+
+
+def told(found, t):
+    tomorrow = loop.corrected(found.given, t + 86400) is not found.given
+    if tomorrow:
+        return "The next passes use the corrected orbit."
+    if loop.corrected(found.given, t + 6000) is not found.given:
+        return "The next pass uses the corrected orbit. One more recording will make it good for days."
+    return "The published orbit is good enough to keep." if abs(found.late(t)) < 5 else "Another recording is needed before that can be used."
+
+
+def study(p, recorder):
+    """After a recorded pass: what was heard, and what it says about the orbit."""
+    if recorder.problem or not recorder.path:
+        print(f"Not recorded: {recorder.problem or 'the pass was already over'}.", file=sys.stderr)
+        return
+    print(f"Saved {recorder.path}")
+    try:
+        found = loop.learn(p.signal.norad, p.station)
+    except (ValueError, LookupError, OSError) as error:
+        print(f"No correction: {error}", file=sys.stderr)
+        return
+    newest = found.heard[-1]
+    if not newest.used:
+        print(f"{p.signal.name} was not heard: {newest.why}.")
+        return
+    t = newest.recording.start + newest.recording.seconds / 2
+    print(f"Heard {p.signal.name} on {newest.hz / 1e6:.5f} MHz, {by(found.late(t))} against the published orbit, give or take {2 * found.unsure(t):.0f} s. "
+          + told(found, t))
 
 
 def main(argv=None):
@@ -91,6 +130,16 @@ def main(argv=None):
     f.add_argument("--az-range", nargs=2, type=float, default=(0, 360), metavar=("LOW", "HIGH"))
     f.add_argument("--hours", type=float, default=24)
     f.add_argument("--forever", action="store_true", help="go on to the next pass, and the next")
+    f.add_argument("--record", nargs="?", const=loop.RECORD, metavar="COMMAND",
+                   help="record each pass and correct the orbit from it. The command gets {hz}, {seconds} and {file}; left out, it uses rtl_fm")
+    f.add_argument("--folder", help="where recordings go")
+    m = commands.add_parser("add", help="save a satellite of your own, from its two-line element set")
+    m.add_argument("orbit", help="a file with the two lines, such as a launch provider sends")
+    m.add_argument("--mhz", type=float, required=True)
+    m.add_argument("--mode", default="gfsk", choices=("gfsk", "bpsk", "coded", "fm", "afsk", "lora", "ssb"))
+    m.add_argument("--baud", type=float)
+    m.add_argument("--watts", type=float, default=1.0)
+    m.add_argument("--name")
     h = commands.add_parser("here", help="save this station, from GPS if no position is given")
     h.add_argument("lat", nargs="?", type=float)
     h.add_argument("lon", nargs="?", type=float)
@@ -106,6 +155,7 @@ def main(argv=None):
     r.add_argument("orbit", help="a catalog number, or a file with the orbit you have now")
     r.add_argument("files", nargs="+", help="recordings of the same satellite; two passes hours apart do far better than one")
     r.add_argument("--late", type=float, default=600, metavar="SECONDS", help="how far early or late to look (600)")
+    r.add_argument("--use", action="store_true", help="also use the corrected orbit for the next passes")
     argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv or ["next"])
     warnings.showwarning = lambda message, *_, **__: print(message, file=sys.stderr)
@@ -116,6 +166,10 @@ def main(argv=None):
                 parser.error("give both a latitude and a longitude")
             station = Station(args.lat, args.lon, **changes) if args.lat is not None else Station.here(**changes)
             print(f"Saved {station.lat:.4f}, {station.lon:.4f} to {station.save()}")
+            return 0
+        if args.command == "add":
+            s = loop.add(Path(args.orbit).read_text(), args.mhz, args.mode, args.baud, args.watts, args.name)
+            print(f"Saved {s.name}, {s.norad}, on {s.mhz:.4f} MHz. It is now in: pass-margin next")
             return 0
         station = Station.here()
         if args.command == "identify":
@@ -129,6 +183,11 @@ def main(argv=None):
         rotator = Rotator(args.rotator, tuple(args.az_range)) if args.rotator else None
         radio = Radio(args.radio) if args.radio else None
         after = 0.0
+        if args.record:
+            try:
+                import numpy  # noqa: F401
+            except ImportError:
+                raise ValueError("Correcting an orbit needs numpy: pip install numpy") from None
         while True:
             found = [p for p in upcoming(station, args.signals, hours=args.hours) if p.start >= after]
             if not found:
@@ -136,9 +195,18 @@ def main(argv=None):
                 return 0
             p = found[0]
             show([p])
-            track(p, rotator, radio, on_update=lambda s: print(
-                f"\r{s.azimuth:5.1f}° az {s.elevation:4.1f}° el {(p.signal.hz + s.shift) / 1e6:.5f} MHz {s.margin:+5.1f} dB ", end="", flush=True))
-            print()
+
+            def follow():
+                track(p, rotator, radio, on_update=lambda s: print(
+                    f"\r{s.azimuth:5.1f}° az {s.elevation:4.1f}° el {(p.signal.hz + s.shift) / 1e6:.5f} MHz {s.margin:+5.1f} dB ", end="", flush=True))
+                print()
+            if args.record:  # a new satellite can be minutes out, so record more around its first passes
+                extra = 60 + 2 * p.orbit.unsure if p.orbit.late else 300 if p.signal.norad in loop.mine() else 60
+                with loop.Recorder(p, args.record, args.folder, extra) as recorder:
+                    follow()
+                study(p, recorder)
+            else:
+                follow()
             after = p.end
             if not args.forever:
                 return 0

@@ -59,7 +59,7 @@ class Isolated(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
-        patch = mock.patch.dict(os.environ, PASS_MARGIN_CACHE=str(self.folder / "cache"), PASS_MARGIN_STATION=str(self.folder / "station.json"))
+        patch = mock.patch.dict(os.environ, PASS_MARGIN_CACHE=str(self.folder / "cache"), PASS_MARGIN_STATION=str(self.folder / "station.json"), PASS_MARGIN_DATA=str(self.folder / "data"))
         patch.start()
         self.addCleanup(patch.stop)
 

@@ -1,3 +1,4 @@
+import { hand } from './handoff.js';
 import { $, place, orbits, useOrbits, onChange, waterfall, trail, clock, mhz } from './shared.js';
 
 let file = null, example = false, worker = null, result = null;
@@ -8,7 +9,7 @@ async function run() {
   if (!place) { say('Where was it recorded?', 'Give a city, a grid square or coordinates. The same satellite drifts differently for each place.'); $('where').focus(); return; }
   worker?.terminate(); worker = new Worker('identify-worker.js', { type: 'module' });
   const mine = worker;
-  $('found').hidden = $('list').hidden = true; $('bar').hidden = false; $('bar').value = 0;
+  $('found').hidden = $('list').hidden = $('then').hidden = true; $('bar').hidden = false; $('bar').value = 0;
   say('Listening', 'Loading orbits');
   if (matchMedia('(max-width: 800px)').matches) $('headline').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const given = {};
@@ -75,8 +76,12 @@ function show() {
     s.textContent = `Catalog number ${m.norad}, highest at ${Math.round(m.elevation)}°` + (Math.abs(m.late) >= 1 ? `, if it was ${Math.round(Math.abs(m.late))} s ${m.late > 0 ? 'late' : 'early'}` : '');
     b.append(n, bar, share, s); b.onclick = () => trace(i); li.append(b); return li;
   }));
+  $('then').hidden = !(verdict === 'clear' || result.likely); $('fix').hidden = !file;
   paint(); if (matches.length) trace(verdict === 'weak' ? 0 : result.bestAt); else $('lines').replaceChildren();
 }
+const sat = () => { const m = result.matches[result.bestAt]; return { name: m.name, norad: m.norad, mhz: +(m.hz / 1e6).toFixed(4), place }; };
+$('fix').addEventListener('click', () => hand('refine.html', sat(), file));
+$('hear').addEventListener('click', () => hand('./', sat()));
 let view = null; // the slice of frequencies on show
 function paint() {
   const { picture: p, matches } = result, best = matches[Math.max(0, result.bestAt)];

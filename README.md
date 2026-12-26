@@ -41,9 +41,13 @@ const fixed = await refine(readOrbit(tle), [await openRecording(a), await openRe
 if (fixed.ok) { toTle(fixed.orbit); fixed.late(Date.now()); fixed.unsure(Date.now()); }  // seconds
 ```
 
+## From one page to the next
+
+The three pages work as one. A recording you name goes on to the orbit page with one click, and a satellite or a corrected orbit goes on to the pass page with its frequency and your place filled in. It all stays in your browser.
+
 ## Run a ground station
 
-The [Python library](python/) lists the next passes, points a rotator and corrects a receiver for Doppler through Hamlib, names the satellite in a recording and corrects an orbit from recordings.
+The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, corrects the orbit from what it heard and uses that on the next pass.
 
 ## Use the JavaScript library
 

@@ -1,6 +1,6 @@
 {
   "name": "pass-margin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Satellite pass predictions with a link budget for every second of the pass",
   "type": "module",
   "license": "MIT",

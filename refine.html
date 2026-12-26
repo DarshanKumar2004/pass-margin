@@ -14,7 +14,7 @@
 <body>
 <header class="top">
   <p class="brand">Fix that orbit</p>
-  <nav><a href="./">Pass margin</a> <a href="identify.html">Name that satellite</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
+  <nav aria-label="Tools"><a href="./">Next passes</a> <a href="identify.html">Name a recording</a> <a href="refine.html" aria-current="page">Fix an orbit</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
 </header>
 <main>
   <form id="setup" autocomplete="off">
@@ -49,7 +49,7 @@
     <section id="orbit" hidden>
       <h2>Corrected orbit</h2>
       <pre id="tle" tabindex="0"></pre>
-      <div class="acts"><button type="button" id="copy" class="quiet">Copy</button> <a id="save" class="quiet">Save as a file</a></div>
+      <div class="acts"><button type="button" id="copy" class="quiet">Copy</button> <a id="save" class="quiet">Save as a file</a> <button type="button" id="plan" class="quiet">See how well you will hear it</button></div>
       <p class="note" id="good"></p>
     </section>
     <section id="heard" hidden>

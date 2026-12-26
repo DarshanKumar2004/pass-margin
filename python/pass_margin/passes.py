@@ -49,7 +49,9 @@ def signal(name):
     """One signal, by packaged id, name or catalog number. Any other catalog number gets its first signal in SatNOGS."""
     key = str(name).lower()
     every = signals()
-    for match in (lambda s: key in (s.id, s.name.lower(), str(s.norad)), lambda s: s.id.startswith(key)):
+    from .loop import mine
+    every = [s for s, _ in mine().values()] + every
+    for match in (lambda s: key in (s.id, s.name.lower(), str(s.norad)), lambda s: s.id and s.id.startswith(key)):
         for s in every:
             if match(s):
                 return s
@@ -58,7 +60,7 @@ def signal(name):
         if listed:
             return listed[0]
         raise LookupError(f"SatNOGS lists no signal for satellite {key} that this package can work with.")
-    raise LookupError(f"No packaged signal called {name!r}. There are: {', '.join(s.id for s in every)}.")
+    raise LookupError(f"No packaged signal called {name!r}. There are: {', '.join(s.id or s.name for s in every)}.")
 
 
 @dataclass(frozen=True)
@@ -188,13 +190,17 @@ def passes(signal, orbit, station, start=None, hours=24, step=5):
 
 
 def upcoming(station=None, wanted=None, start=None, hours=24, least=30):
-    """What the station can hear next, soonest first, across every packaged signal.
+    """What the station can hear next, soonest first, across every packaged signal and the satellites you added.
 
-    wanted takes your own Signal objects or packaged ids. least is the fewest seconds worth listing.
+    wanted takes your own Signal objects or packaged ids. least is the fewest seconds worth listing. Orbits that this
+    station has corrected from its own recordings are used in place of the published ones.
     """
+    from .loop import best_passes, mine
     from .station import Station
     station = station or Station.here()
-    chosen = [s if isinstance(s, Signal) else signal(s) for s in wanted] if wanted else signals()
-    found = orbits(s.norad for s in chosen)
-    every = [p for s in chosen if s.norad in found for p in passes(s, found[s.norad], station, start, hours) if p.heard >= least]
+    own = mine()
+    chosen = [s if isinstance(s, Signal) else signal(s) for s in wanted] if wanted else [s for s, _ in own.values()] + [s for s in signals() if s.norad not in own]
+    others = {s.norad for s in chosen} - set(own)
+    found = {**{n: o for n, (_, o) in own.items()}, **(orbits(others) if others else {})}
+    every = [p for s in chosen if s.norad in found for p in best_passes(s, found[s.norad], station, start, hours) if p.heard >= least]
     return sorted(every, key=lambda p: p.start)

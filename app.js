@@ -1,6 +1,7 @@
 import { ANTENNAS, PLACES, MODE_NAMES, readOrbit, plannedOrbit, plan, runPass, upgrades, look, budget } from './src/index.js';
 import { readPlace, readCities, searchCities } from './src/places.js';
 import { passEvent } from './src/calendar.js';
+import { receive } from './handoff.js';
 
 const $ = id => document.getElementById(id);
 const HOURS = 48;
@@ -70,7 +71,11 @@ let shipped;
 const spare = async norad => {
   shipped ||= fetch('orbits.csv').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => t.trim().split(/\r?\n/)).catch(() => []);
   const [head, ...rows] = await shipped, id = head?.split(',').indexOf('NORAD_CAT_ID'), row = rows.find(r => +r.split(',')[id] === norad);
-  return row ? { text: `${head}\n${row}` } : null;
+  if (row) return { text: `${head}\n${row}` };
+  // the longer list that the pages about recordings use
+  const lines = await fetch('active.tle').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(x => x.split(/\r?\n/)).catch(() => []);
+  const at = lines.findIndex(l => l.startsWith('1 ') && +l.slice(2, 7) === norad);
+  return at > 0 ? { text: lines.slice(at - 1, at + 2).join('\n') } : null;
 };
 async function orbitFor(v) {
   if (v.preset === 'planned') return plannedOrbit({ altitude: +v.altitude, inclination: +v.inclination, epoch: new Date(Math.floor(Date.now() / 86400000) * 86400000) });
@@ -403,13 +408,17 @@ function pick(id) {
 
 // ---- The signals SatNOGS lists for a satellite found by search. ----
 let radioData;
-async function listRadios(choose) {
+async function listRadios(choose, heardOn) {
   radioData ||= fetch('radios.json').then(r => r.json()).then(d => d.signals).catch(() => { radioData = null; return {}; });
   const rows = (await radioData)[$('norad').value] || [], v = read();
   options($('radios'), rows.map(([mhz, , , text], i) => [i, `${text}, ${mhz} MHz`]));
   const at = rows.findIndex(([mhz, mode]) => mhz === +v.mhz && mode === v.mode);
   const listed = LISTED.find(s => s.norad === +$('norad').value);
-  if (choose && listed) { // its power is known better than a guess
+  const near = heardOn ? rows.findIndex(([mhz]) => Math.abs(mhz - heardOn) < 0.02) : -1; // the one a recording was made of
+  if (heardOn) {
+    if (listed) { const { watts, pol = 'linear' } = listed; write({ watts, pol }); }
+    $('radios').value = near; if (near >= 0) useRadio(rows[near]);
+  } else if (choose && listed) { // its power is known better than a guess
     const { watts, pol = 'linear', mhz, mode, baud = v.baud } = listed; write({ watts, pol, mhz, mode, baud });
     const same = rows.findIndex(r => r[0] === mhz && r[1] === mode); $('radios').value = same;
   } else if (choose && rows.length) { write({ watts: 0.5, pol: 'linear' }); useRadio(rows[0]); } else if (at >= 0) $('radios').value = at;
@@ -517,18 +526,24 @@ $('findText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 new ResizeObserver(() => { if (state?.pass?.samples) { drawPass(); moveTo(state.at); } }).observe($('marginChart').parentElement);
 
 // ---- First visit: nothing to type. Guess the area from the time zone, and open on the next thing to hear. ----
-if (!saved && !location.search) {
+const handed = await receive('./');
+if (handed) { // a satellite from one of the pages about recordings, with its corrected orbit if there is one
+  write({ preset: handed.tle ? 'paste' : 'catalog', findText: handed.name || '', norad: handed.norad || '', orbitText: handed.tle || '', mhz: handed.mhz, watts: 0.5, pol: 'linear' });
+  if (handed.place) { write({ placeName: handed.place.name || '', lat: handed.place.lat, lon: handed.place.lon }); guessed = false; }
+  await listRadios(true, handed.mhz);
+}
+if (!saved && !handed && !location.search) {
   const zone = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').split('/').pop().replaceAll('_', ' ');
   const city = await cities().then(list => searchCities(list, zone)[0]).catch(() => null);
   if (city && city.name === zone) { write({ placeName: cityName(city), lat: city.lat, lon: city.lon }); guessed = true; }
 }
-if ($('preset').value === 'catalog' && $('norad').value) await listRadios(false);
+if (!handed && $('preset').value === 'catalog' && $('norad').value) await listRadios(false);
 const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
-if (allowed?.state === 'granted' && !saved) {
+if (allowed?.state === 'granted' && !saved && !handed) {
   const here = await new Promise(done => { setTimeout(done, 6000); navigator.geolocation.getCurrentPosition(done, () => done(), { maximumAge: 600000, timeout: 5000 }); });
   if (here) { write({ placeName: 'your location', lat: here.coords.latitude.toFixed(3), lon: here.coords.longitude.toFixed(3) }); guessed = false; }
 }
-if (!saved) {
+if (!saved && !handed) {
   await hearNext(read());
   if (nextRows.length) { pick(nextRows[0].s.id); wanted = nextRows[0].p.peak; }
 }
