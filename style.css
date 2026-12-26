@@ -15,6 +15,10 @@ h1, h2, h3, legend, .brand { font-family: 'Saira Semi Condensed', 'Arial Narrow'
 a { color: var(--heard); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--heard); outline-offset: 2px; }
 .top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; max-width: 1240px; margin: auto; padding: 18px 24px; }
+.top { flex-wrap: wrap; row-gap: 4px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.top nav a { white-space: nowrap; }
+.top nav [aria-current] { color: inherit; font-weight: 600; text-decoration: none; }
 .brand { font-size: 1.25rem; }
 main { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 40px; max-width: 1240px; margin: auto; padding: 8px 24px 64px; }
 form { display: grid; gap: 28px; align-content: start; }

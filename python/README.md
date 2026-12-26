@@ -12,6 +12,28 @@ pass-margin track --rotator localhost:4533 --radio localhost:4532 --forever
 
 `track` works with whatever `rotctld` and `rigctld` support. It only receives, and never sets a transmit frequency. If your rotator turns past north, say so with `--az-range 0 450` and it will not unwind in the middle of a pass.
 
+## Let the station correct the orbit itself
+
+With `--record`, each pass is recorded, the orbit is corrected from what was heard, and the next pass uses the corrected orbit:
+
+```sh
+pip install "pass-margin[identify] @ git+https://github.com/DarshanKumar2004/pass-margin#subdirectory=python"
+pass-margin add launch.tle --mhz 436.5 --baud 9600 --name "My CubeSat"   # your satellite, from the orbit you were given
+pass-margin track "My CubeSat" --rotator localhost:4533 --record --forever
+```
+
+It records with `rtl_fm` and an RTL-SDR, about 115 MB for ten minutes. For another receiver, give its command with `{file}`, `{hz}` and `{seconds}` where they belong:
+
+```sh
+pass-margin track --record "my-recorder --freq {hz} --time {seconds} --out {file}.wav" --forever
+```
+
+The recording must stay on one frequency, so use a receiver other than the one `--radio` tunes. A correction is used for 3 days after the satellite was last heard, until a newer orbit is published, and only while it is clearly better than the published orbit. After one pass that is often just the next few hours. Nothing is recorded with less than 2 GB free, and old recordings are not deleted.
+
+In a trial with 36 simulated satellites whose given orbits were a median of 78 seconds off and up to 6 minutes, judged against orbits measured later, the next pass was a median of 2.5 seconds off after one recorded pass (100 at worst) and at most 4 seconds off after three. It has not been run with a real receiver yet, so watch the first pass.
+
+In Python, `Recorder` records a pass, `learn(norad)` corrects the orbit, and `upcoming()` uses it. `pass-margin refine ... --use` does the same with recordings you already have.
+
 ## Name the satellite in a recording
 
 After a launch, or when an unknown signal turns up, this says which satellite a recording holds:

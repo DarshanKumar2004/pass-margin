@@ -28,6 +28,8 @@ RETRY = 300             # after a connection that failed on the way
 
 
 class Orbit:
+    late = unsure = None    # seconds, for an orbit corrected by what this station heard
+
     def __init__(self, name, sat):
         self.name, self.sat, self.norad = name, sat, sat.satnum
         self.epoch = (sat.jdsatepoch - 2440587.5 + sat.jdsatepochF) * 86400

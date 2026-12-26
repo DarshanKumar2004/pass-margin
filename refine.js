@@ -1,5 +1,7 @@
+import { hand, receive } from './handoff.js';
 import { $, place, orbits, onChange, waterfall, trail, clock, mhz } from './shared.js';
 
+let heardOn = 0, norad = 0, pasted = '';
 let files = [], example = false, worker = null, chosen = null, list = null, link = null;
 const say = (title, text) => { $('headline').textContent = title; $('sub').textContent = text; };
 const span = s => { s = Math.abs(s); return s < 10 ? `${s.toFixed(1)} s` : s < 60 ? `${Math.round(s)} s` : `${Math.floor(Math.round(s) / 60)} min ${Math.round(s) % 60} s`; };
@@ -15,7 +17,7 @@ async function names() { // from CSV or two-line elements, whichever the orbits 
   return list;
 }
 const plain = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-function choose(s) { chosen = s; $('satellites').replaceChildren(); $('which').value = ''; $('orbitText').value = ''; $('orbitNote').textContent = `${s.name}, catalog number ${s.norad}.`; example = false; if (files.length) run(); }
+function choose(s) { chosen = s; $('satellites').replaceChildren(); $('which').value = ''; $('orbitText').value = pasted = ''; $('orbitNote').textContent = `${s.name}, catalog number ${s.norad}.`; example = false; if (files.length) run(); }
 let typing = 0;
 async function suggest(enter) {
   const text = plain($('which').value), job = ++typing;
@@ -29,7 +31,13 @@ async function suggest(enter) {
 }
 $('which').addEventListener('input', () => suggest(false));
 $('which').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); suggest(true); } });
-$('orbitText').addEventListener('change', () => { if ($('orbitText').value.trim()) { chosen = null; example = false; $('orbitNote').textContent = 'Using the orbit you pasted.'; if (files.length) run(); } });
+function usePasted() {
+  const text = $('orbitText').value.trim();
+  if (!text || (text === pasted && !example)) return;
+  pasted = text; chosen = null; example = false; $('orbitNote').textContent = 'Using the orbit you pasted.'; if (files.length) run();
+}
+$('orbitText').addEventListener('change', usePasted);
+$('orbitText').addEventListener('input', () => { if (/^1 .{67}\r?\n2 .{67}$/m.test($('orbitText').value.trim())) usePasted(); }); // as soon as both lines are there
 
 // ---- the recordings
 function showFiles() {
@@ -46,7 +54,7 @@ onChange(() => { if (files.length || example) run(); });
 async function run() {
   worker?.terminate(); worker = null;
   for (const id of ['orbit', 'heard', 'next', 'bar']) $(id).hidden = true;
-  const pasted = $('orbitText').value.trim();
+  const text = $('orbitText').value.trim();
   if (!example && !chosen && !pasted) { say('Which satellite is it?', 'Give its name or catalog number, or paste the orbit you have. The recordings show how far off that orbit is.'); $('which').focus(); return; }
   if (!place) { say('Where were they recorded?', 'Give a city, a grid square or coordinates. The Doppler shift depends on where you listen.'); $('where').focus(); return; }
   worker = new Worker('refine-worker.js', { type: 'module' });
@@ -63,7 +71,7 @@ async function run() {
   };
   let all = '';
   try { if (example || !pasted) all = await orbits(); } catch (e) { if (mine === worker) { $('bar').hidden = true; say('No orbit yet', e.message); } return; }
-  if (mine === worker) mine.postMessage({ files: files.map(f => ({ blob: f, name: f.name })), place, orbitText: example ? '' : pasted, all, norad: chosen?.norad, zone: -new Date().getTimezoneOffset() / 60, example });
+  if (mine === worker) mine.postMessage({ files: files.map(f => ({ blob: f, name: f.name })), place, orbitText: example ? '' : text, all, norad: chosen?.norad, zone: -new Date().getTimezoneOffset() / 60, example });
 }
 
 function show(r) {
@@ -73,6 +81,7 @@ function show(r) {
     const small = Math.abs(last.late) < 2;
     say(small ? `${r.name} is on time` : `${r.name} runs ${span(last.late)} ${way(last.late)}`,
       `${small ? 'The orbit you have matches what you heard, so keep using it' : 'That is how far it was from the orbit you have'}${many ? `, from ${used.length} passes` : ''}. It transmits on ${mhz(last.hz)} MHz.${r.made ? ' This launch was made up in your browser, with an orbit wrong on purpose.' : ''}`);
+    heardOn = last.hz; norad = r.norad; $('plan').hidden = !!r.made;
     $('tle').textContent = r.tle; $('orbit').hidden = small;
     if (link) URL.revokeObjectURL(link); link = URL.createObjectURL(new Blob([`${r.tle}\n`], { type: 'text/plain' }));
     $('save').href = link; $('save').download = `${r.name.replace(/[^\w-]+/g, '_')}.tle`;
@@ -93,7 +102,17 @@ function show(r) {
     box.append(canvas, svg); f.append(box, make('p', Math.abs(h.late) < 1 ? 'On time' : `${span(h.late)} ${way(h.late)}`)); return f;
   }));
 }
+$('plan').addEventListener('click', () => hand('./', { tle: $('tle').textContent, norad, mhz: +(heardOn / 1e6).toFixed(4), place }));
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('tle').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('tle')); $('copy').textContent = 'Selected, now press copy'; }
   setTimeout(() => { $('copy').textContent = 'Copy'; }, 2500);
 });
+
+// ---- from Name a recording: the file and the satellite in it
+const given = await receive('refine.html');
+if (given) {
+  if (given.file) files.push(given.file);
+  showFiles();
+  if (given.norad) choose({ name: given.name, norad: given.norad });
+  if (!files.length) { say(`Is ${given.name} on time?`, 'Drop in the recording again, and more from later passes if you have them.'); }
+}

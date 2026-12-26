@@ -1,5 +1,6 @@
 """Which satellites a ground station will hear next, and following them."""
 from .hamlib import HamlibError, Radio, Rotator, track
+from .loop import Recorder, add, corrected, learn, use
 from .orbit import Orbit, orbits
 from .passes import Pass, Sample, Signal, known, passes, signal, signals, upcoming
 from .station import Station, gps
@@ -15,5 +16,5 @@ def __getattr__(name):  # these need numpy, which the rest does not
     raise AttributeError(f"module 'pass_margin' has no attribute {name!r}")
 
 
-__all__ = ["HamlibError", "Orbit", "Pass", "Radio", "Rotator", "Sample", "Signal", "Station",
-           "gps", "identify", "known", "open_recording", "orbits", "passes", "refine", "signal", "signals", "track", "upcoming"]
+__all__ = ["HamlibError", "Orbit", "Pass", "Radio", "Recorder", "Rotator", "Sample", "Signal", "Station",
+           "add", "corrected", "gps", "identify", "known", "learn", "open_recording", "orbits", "passes", "refine", "signal", "signals", "track", "upcoming", "use"]

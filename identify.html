@@ -14,7 +14,7 @@
 <body>
 <header class="top">
   <p class="brand">Name that satellite</p>
-  <nav><a href="./">Pass margin</a> <a href="refine.html">Fix that orbit</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
+  <nav aria-label="Tools"><a href="./">Next passes</a> <a href="identify.html" aria-current="page">Name a recording</a> <a href="refine.html">Fix an orbit</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
 </header>
 <main>
   <form id="setup" autocomplete="off">
@@ -48,6 +48,7 @@
     <section class="answer">
       <h1 id="headline" aria-live="polite">Which satellite did you record?</h1>
       <p id="sub">Each satellite's signal drifts in frequency in its own way as it flies past. This compares the drift in your recording with every satellite that was above you at that moment.</p>
+      <div class="acts" id="then" hidden><button type="button" id="fix" class="quiet">Is it on time? Fix its orbit</button> <button type="button" id="hear" class="quiet">See its next passes</button></div>
       <progress id="bar" max="1" value="0" hidden></progress>
     </section>
     <section id="found" hidden>

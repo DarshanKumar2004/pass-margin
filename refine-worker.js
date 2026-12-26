@@ -37,7 +37,7 @@ onmessage = async ({ data: { files, place, orbitText, all, norad, zone, example 
     const next = r.ok ? findPasses(r.orbit, place, { start: now, hours: 72, minElevation: 10 }).slice(0, 6).map(p => {
       return { rise: findPasses(r.orbit, place, { start: p.rise - 1200000, hours: 0.8 }).find(q => Math.abs(q.peak - p.peak) < 60000)?.rise ?? p.rise, elevation: p.elevation, late: r.late(p.peak), unsure: r.unsure(p.peak) };
     }) : [];
-    postMessage({ ok: r.ok, made, name: orbit.name, tle: r.ok ? toTle(r.orbit) : '', next, dayAfter: r.unsure(last + 24 * HOUR), dayLate: r.late(last + 24 * HOUR), heard: r.heard.map(h => ({
+    postMessage({ ok: r.ok, made, name: orbit.name, norad: orbit.norad, tle: r.ok ? toTle(r.orbit) : '', next, dayAfter: r.unsure(last + 24 * HOUR), dayLate: r.late(last + 24 * HOUR), heard: r.heard.map(h => ({
       name: h.recording.name, start: h.recording.start, seconds: h.recording.seconds, tuned: h.recording.hz, used: h.used, why: h.why, late: h.late, miss: h.miss, hz: h.hz, offset: h.offset, width: h.width, drift: h.drift, given: h.given,
       picture: h.spectrum && { z: h.spectrum.z, rows: h.spectrum.rows, cols: h.spectrum.cols, low: h.spectrum.low, step: h.spectrum.step } })) });
   } catch (e) { postMessage({ error: e.message }); }
