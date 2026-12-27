@@ -31,6 +31,25 @@ found.verdict;          // 'clear', 'close', 'weak' or 'none'
 found.matches[0].name;
 ```
 
+## Read what the satellite sent
+
+The same page reads the data frames in the recording. You don't say the baud rate or the format: it tries each common one, and a frame counts only if its checksum or error correction holds. Besides I and Q, it takes the sound of an FM or SSB receiver.
+
+| Sent as | Baud |
+| --- | --- |
+| AX.25 over FSK, plain or G3RUH | 1200 to 19200 |
+| AX.25 over AFSK | 1200 |
+| AX.25 over BPSK, plain or G3RUH | 1200, 9600 |
+| GomSpace AX100, both modes | 1200 to 19200 |
+| AX5043 with error correction, as CAPE-3 uses | 1200 to 19200 |
+
+```js
+import { openRecording, readFrames, kiss } from './src/index.js';
+for (const f of await readFrames(await openRecording(file))) console.log(f.at, f.way, f.from, f.to, f.text, f.data);
+```
+
+On 92 real recordings in a [public collection](https://github.com/daniestevez/satellite-recordings), it read 198 frames from 44, among them CAPE-3 (`samples/cape3.wav`). Most of the others use formats it does not know. In 95 minutes of noise it found none. Its reading of I and Q was tested by putting those real signals back on a carrier with Doppler and noise. It gives you the bytes: what each one means is up to the satellite's own telemetry format.
+
 ## Correct an orbit from your recordings
 
 In the first days after a launch, published orbits can be minutes wrong. `refine.html` takes recordings of your satellite and moves its orbit until the Doppler shift fits all of them, then gives you corrected two-line elements and the next pass times.
@@ -47,7 +66,7 @@ The three pages work as one. A recording you name goes on to the orbit page with
 
 ## Run a ground station
 
-The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, corrects the orbit from what it heard and uses that on the next pass.
+The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, reads the frames in it, corrects the orbit from what it heard and uses that on the next pass.
 
 ## Use the JavaScript library
 
@@ -97,4 +116,4 @@ They check the SGP4 reference case, pass times against a one-second search, Dopp
 
 ## License
 
-MIT, except `radios.json` and `active.tle`, which are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) from SatNOGS DB. Built with Claude, Anthropic's AI model.
+MIT, except the recordings in `samples/` and `test/recordings/`, which are in the public domain, and `radios.json` and `active.tle`, which are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) from SatNOGS DB. Built with Claude, Anthropic's AI model.

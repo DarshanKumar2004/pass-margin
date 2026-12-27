@@ -14,7 +14,7 @@ pass-margin track --rotator localhost:4533 --radio localhost:4532 --forever
 
 ## Let the station correct the orbit itself
 
-With `--record`, each pass is recorded, the orbit is corrected from what was heard, and the next pass uses the corrected orbit:
+With `--record`, each pass is recorded, its frames are read, the orbit is corrected from what was heard, and the next pass uses the corrected orbit:
 
 ```sh
 pip install "pass-margin[identify] @ git+https://github.com/DarshanKumar2004/pass-margin#subdirectory=python"
@@ -33,6 +33,23 @@ The recording must stay on one frequency, so use a receiver other than the one `
 In a trial with 36 simulated satellites whose given orbits were a median of 78 seconds off and up to 6 minutes, judged against orbits measured later, the next pass was a median of 2.5 seconds off after one recorded pass (100 at worst) and at most 4 seconds off after three. It has not been run with a real receiver yet, so watch the first pass.
 
 In Python, `Recorder` records a pass, `learn(norad)` corrects the orbit, and `upcoming()` uses it. `pass-margin refine ... --use` does the same with recordings you already have.
+
+## Read the frames in a recording
+
+```sh
+pass-margin read pass.wav                       # I and Q, or the sound of an FM or SSB receiver
+pass-margin read pass.wav --hex --kiss pass.kss  # every byte, and a KISS file for other telemetry software
+```
+
+It finds the baud rate and format by itself: AX.25 over FSK, AFSK and BPSK, with or without G3RUH, GomSpace AX100, and AX5043 with error correction. A frame counts only if its checksum or error correction holds. `track --record` does this after each pass and saves the frames beside the recording.
+
+```python
+from pass_margin import read_frames
+for f in read_frames("pass.wav"):
+    print(f.time, f.way, f.calls, f.text, f.data)
+```
+
+On 92 real recordings in a [public collection](https://github.com/daniestevez/satellite-recordings) it read 198 frames from 44, CAPE-3 among them. Most of the others use formats it does not know.
 
 ## Name the satellite in a recording
 

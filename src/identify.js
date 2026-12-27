@@ -31,7 +31,7 @@ const quantile = (values, q) => { const s = Float64Array.from(values).sort(), at
 export const median = values => quantile(values, 0.5);
 
 /** Power over time and frequency in units of the noise: 0 is average noise, 1 its standard deviation. */
-export async function spectrum(rec, binHz, rowSeconds, low, high, tell) {
+export async function spectrum(rec, binHz, rowSeconds, low, high, tell, clip = CLIP) {
   const n = Math.max(64, 2 ** Math.round(Math.log2(rec.rate / binHz))), step = rec.rate / n, real = rec.channels === 1, bins = [];
   for (let i = 0; i < (real ? n / 2 : n); i++) {
     const f = real ? i * step : (i - n / 2) * step;
@@ -60,7 +60,7 @@ export async function spectrum(rec, binHz, rowSeconds, low, high, tell) {
   for (let c = 0; c < cols; c++) if (floor[c] > 1.3 * median(floor.subarray(Math.max(0, c - half), c + half + 1))) for (let r = 0; r < rows; r++) z[r * cols + c] = 1;
   const some = Float32Array.from({ length: Math.min(z.length, 200000) }, (_, i) => z[Math.floor(i * z.length / Math.min(z.length, 200000))]), mid = median(some);
   const spread = 1.4826 * median(some.map(x => Math.abs(x - mid))) || 1;
-  for (let i = 0; i < z.length; i++) z[i] = Math.max(-CLIP, Math.min(CLIP, (z[i] - 1) / spread));
+  for (let i = 0; i < z.length; i++) z[i] = Math.max(-clip, Math.min(clip, (z[i] - 1) / spread));
   return { z, rows, cols, low: bins[0][0], step, times: Float64Array.from({ length: rows }, (_, r) => rec.start + (r + 0.5) * perRow * n / rec.rate * 1000) };
 }
 

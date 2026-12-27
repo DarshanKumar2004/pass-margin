@@ -5,8 +5,8 @@ import numpy as np
 
 
 def simulate(path, orbit, station, start, seconds, hz, rate=48000, offset=0.0, snr=20.0, kind="carrier", baud=9600,
-             late=0.0, local=True, seed=1, stamp=True, bursts=False):
-    """snr is the signal's strength over noise in 1 Hz, dBHz."""
+             late=0.0, local=True, seed=1, stamp=True, bursts=False, sent=None):
+    """snr is the signal's strength over noise in 1 Hz, dBHz. sent is a list of levels, 1 and -1, to send over and over in place of random ones."""
     rng = np.random.default_rng(seed)
     n = int(seconds * rate)
     block = rate  # one second at a time
@@ -20,7 +20,7 @@ def simulate(path, orbit, station, start, seconds, hz, rate=48000, offset=0.0, s
         d = np.interp(np.arange(m) / rate, t - t[0], [orbit.look(station, x)[3] * hz for x in t]) + offset
         noise = (rng.standard_normal(m) + 1j * rng.standard_normal(m)) / np.sqrt(2)
         if kind == "fsk":
-            bits = np.repeat(rng.integers(0, 2, m * baud // rate + 2) * 2 - 1, rate // baud)[:m]
+            bits = np.repeat(rng.integers(0, 2, m * baud // rate + 2) * 2 - 1, rate // baud)[:m] if sent is None else np.asarray(sent)[(i + np.arange(m)) * baud // rate % len(sent)]
             d = d + bits * baud / 4
         turn = phase + 2 * np.pi * np.cumsum(d) / rate
         phase = turn[-1] % (2 * np.pi)
