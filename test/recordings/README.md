@@ -1,0 +1,1 @@
+Real recordings of satellites, from [daniestevez/satellite-recordings](https://github.com/daniestevez/satellite-recordings), which is in the public domain. `picsat.wav` and `samples/cape3.wav` are cut shorter.

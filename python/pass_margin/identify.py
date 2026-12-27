@@ -73,7 +73,7 @@ class Result:
         return on[0] if self.verdict == "close" and len(on) == 1 else self.matches[0]
 
 
-def spectrum(rec, start, bin_hz, row_seconds, low=None, high=None):
+def spectrum(rec, start, bin_hz, row_seconds, low=None, high=None, clip=CLIP):
     n = max(64, 2 ** int(round(np.log2(rec.rate / bin_hz))))
     step = rec.rate / n
     real = rec.channels == 1
@@ -102,7 +102,7 @@ def spectrum(rec, start, bin_hz, row_seconds, low=None, high=None):
     around = np.array([np.median(floor[max(0, i - half): i + half + 1]) for i in range(len(floor))])
     power[:, floor > 1.3 * around] = 1
     spread = 1.4826 * np.median(np.abs(power - np.median(power))) or 1.0
-    z = np.clip((power - 1) / spread, -CLIP, CLIP).astype(np.float32)
+    z = np.clip((power - 1) / spread, -clip, clip).astype(np.float32)
     times = start + (np.arange(rows) + 0.5) * per_row * n / rec.rate
     return Spectrum(z, times, float(f[columns[0]]), step)
 

@@ -4,6 +4,7 @@ export * from './link.js';
 export { readPlace, readCities, searchCities } from './places.js';
 export { identify } from './identify.js';
 export { refine } from './refine.js';
+export { readFrames, kiss } from './frames.js';
 export { openRecording, fromName } from './recording.js';
 export { passEvent } from './calendar.js';
 export { readOrbit, readOrbits, toTle, movedOrbit, plannedOrbit, look, findPasses } from './passes.js';

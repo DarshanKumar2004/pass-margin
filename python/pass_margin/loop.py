@@ -155,6 +155,22 @@ def learn(norad, station=None, progress=None):
     return found
 
 
+def read(p, path, found=None):
+    """The frames in a recording of pass p, looked for where the satellite was. They are also saved beside it, as a KISS file.
+
+    found is what learn() returned, which knows the orbit and the frequency better.
+    """
+    from .frames import heard_from, kiss, read_frames
+    from .recording import open_recording
+    kept = next((r for r in _read(_file(p.signal.norad), {}).get("recordings", []) if r["file"] == str(path)), {})
+    rec = open_recording(path, start=kept.get("start"), hz=kept.get("hz"))
+    hz = found.heard[-1].hz if found and found.heard[-1].used else p.signal.hz
+    frames = read_frames(rec, heard_from(found.orbit if found and found.ok else p.orbit, p.station, hz, rec) if rec.start and rec.hz and rec.channels == 2 else None)
+    if frames:
+        Path(path).with_suffix(".kss").write_bytes(kiss(frames))
+    return frames
+
+
 class Recorder:
     """Runs a recording program for the length of a pass and a little more.
 

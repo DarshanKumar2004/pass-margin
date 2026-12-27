@@ -1,11 +1,62 @@
 import { hand } from './handoff.js';
+import { openRecording } from './src/recording.js';
 import { $, place, orbits, useOrbits, onChange, waterfall, trail, clock, mhz } from './shared.js';
 
-let file = null, example = false, worker = null, result = null;
+let file = null, example = false, worker = null, result = null, reader = null, frames = [], real = false;
+let sound = false; // a receiver's sound that does not say when and where it was tuned, so there is only data to look for
+const stop = () => { worker?.terminate(); reader?.terminate(); worker = reader = null; $('found').hidden = $('list').hidden = $('then').hidden = $('bar').hidden = true; };
+const onlySound = f => openRecording(f).then(r => r.channels === 1 && !(r.start && r.hz), () => false);
 onChange(() => { if (file || example) run(); });
-// ---- running
+// ---- reading the data, which needs nothing but the file
+function read() {
+  reader?.terminate(); reader = new Worker('frames-worker.js', { type: 'module' }); frames = [];
+  const mine = reader;
+  $('sent').hidden = false; $('frames').replaceChildren(); $('save').hidden = true; $('sentBar').hidden = false; $('sentBar').value = 0;
+  $('sentTitle').textContent = 'What it sent'; $('sentNote').textContent = 'Reading the signal';
+  mine.onerror = () => { if (mine === reader) { $('sentBar').hidden = true; $('sentNote').textContent = 'The browser stopped before this was done.'; } };
+  mine.onmessage = ({ data }) => {
+    if (mine !== reader) return;
+    if (data.done !== undefined) { $('sentBar').value = data.done; $('sentNote').textContent = `Reading the signal${data.count ? `, ${data.count} ${data.count === 1 ? 'frame' : 'frames'} so far` : ''}`; return; }
+    frames = data.frames; $('sentBar').hidden = true; showFrames(data);
+  };
+  mine.postMessage({ file, name: file.name, given: $('rate').value ? { rate: +$('rate').value } : {} });
+}
+const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const dump = d => Array.from({ length: Math.ceil(d.length / 16) }, (_, i) => { const row = Array.from(d.slice(i * 16, i * 16 + 16)); return `${(i * 16).toString(16).padStart(4, '0')}  ${row.map(b => b.toString(16).padStart(2, '0')).join(' ').padEnd(47)}  ${row.map(b => (b > 31 && b < 127 ? String.fromCharCode(b) : '.')).join('')}`; }).join('\n');
+function showFrames({ error }) {
+  const n = frames.length;
+  $('sentTitle').textContent = n ? `It sent ${n === 1 ? 'one frame' : `${n} frames`}` : 'No data frames in it';
+  $('sentNote').textContent = error || (n ? `${[...new Set(frames.map(f => f.way))].join(', ')}. Each one passes its checksum or error correction.` : 'It may use a format this does not know, or be too weak or too short.');
+  $('frames').replaceChildren(...frames.slice(0, 200).map((f, i) => {
+    const li = document.createElement('li'), d = document.createElement('details'), s = document.createElement('summary');
+    d.open = n === 1 && i === 0;
+    s.append(make('span', f.time ? new Date(f.time).toLocaleTimeString() : `${f.at.toFixed(2)} s`, 'when'), make('span', [f.from && `${f.from} to ${f.to}`, f.text.slice(0, 80)].filter(Boolean).join(': ') || 'Binary data', 'words'), make('span', `${f.data.length} bytes`, 'size'));
+    const pre = make('pre', dump(f.data)); pre.tabIndex = 0;
+    d.append(s, pre); li.append(d); return li;
+  }));
+  $('save').hidden = !n;
+  if (sound) { // a receiver's sound has no Doppler left to name it by
+    const name = frames.map(f => f.from || f.text.slice(0, 30)).find(Boolean);
+    if (real) say('This is CAPE-3', 'A CubeSat from the University of Louisiana at Lafayette. The recording is the sound of an FM receiver, and nothing else was given.');
+    else if (!n) say('Nothing to read in this one', 'The file is the sound of a receiver, and no data frames were found in it. To tell the satellite by its drift, record I and Q.');
+    else say(name ? `It says ${name}` : 'This holds data', 'The file is the sound of a receiver. That is enough to read the data, but not to tell the satellite by its drift. For that, record I and Q.');
+  }
+}
+$('save').addEventListener('click', async () => {
+  const { kiss } = await import('./src/frames.js'), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([kiss(frames)])); a.download = `${file.name.replace(/\.[^.]*$/, '')}.kss`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('real').addEventListener('click', async () => {
+  try {
+    const r = await fetch('samples/cape3.wav'); if (!r.ok) throw new Error();
+    const blob = await r.blob(); take(new File([blob], 'cape3.wav'), true);
+  } catch { say('The recording did not load', 'Try again in a moment.'); }
+});
+
+// ---- naming the satellite
 const say = (title, text) => { $('headline').textContent = title; $('sub').textContent = text; };
 async function run() {
+  if (sound) return;
   if (!place) { say('Where was it recorded?', 'Give a city, a grid square or coordinates. The same satellite drifts differently for each place.'); $('where').focus(); return; }
   worker?.terminate(); worker = new Worker('identify-worker.js', { type: 'module' });
   const mine = worker;
@@ -38,10 +89,10 @@ function ask(need) {
   say(need.length > 1 ? 'A few things are missing' : 'One thing is missing', `The file does not say ${list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0]}. Fill that in and it can go on.`);
   document.querySelector('[data-need]:not([hidden]) input').focus();
 }
-const take = f => { if (!f) return; file = f; example = false; $('missing').hidden = true; for (const id of ['start', 'mhz', 'rate']) $(id).value = ''; run(); };
+const take = async (f, known = false) => { if (!f) return; file = f; example = false; real = known; stop(); $('missing').hidden = true; for (const id of ['start', 'mhz', 'rate']) $(id).value = ''; read(); sound = await onlySound(f); if (f === file) sound ? say('Listening', 'This is the sound of a receiver, so it goes straight to the data.') : run(); };
 $('file').addEventListener('change', e => { take(e.target.files[0]); e.target.value = ''; });
-$('example').addEventListener('click', () => { example = true; file = null; $('missing').hidden = true; run(); });
-$('setup').addEventListener('submit', e => { e.preventDefault(); if (file) run(); });
+$('example').addEventListener('click', () => { example = true; file = null; real = sound = false; stop(); $('sent').hidden = true; $('missing').hidden = true; run(); });
+$('setup').addEventListener('submit', e => { e.preventDefault(); if (file) { if ($('rate').value) read(); run(); } });
 $('orbitFile').addEventListener('change', async e => useOrbits(e.target.files[0] ? await e.target.files[0].text() : null));
 for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, e => {
   e.preventDefault(); $('drop').classList.toggle('over', type === 'dragover');

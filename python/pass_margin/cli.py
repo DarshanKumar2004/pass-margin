@@ -103,18 +103,48 @@ def study(p, recorder):
         print(f"Not recorded: {recorder.problem or 'the pass was already over'}.", file=sys.stderr)
         return
     print(f"Saved {recorder.path}")
+    found = None
     try:
         found = loop.learn(p.signal.norad, p.station)
     except (ValueError, LookupError, OSError) as error:
         print(f"No correction: {error}", file=sys.stderr)
+    if found and not found.heard[-1].used:
+        print(f"{p.signal.name} did not show its orbit: {found.heard[-1].why}.")
+    elif found:
+        newest = found.heard[-1]
+        t = newest.recording.start + newest.recording.seconds / 2
+        print(f"Heard {p.signal.name} on {newest.hz / 1e6:.5f} MHz, {by(found.late(t))} against the published orbit, give or take {2 * found.unsure(t):.0f} s. "
+              + told(found, t))
+    try:
+        frames = loop.read(p, recorder.path, found)
+    except (ValueError, OSError) as error:
+        print(f"Not read: {error}", file=sys.stderr)
         return
-    newest = found.heard[-1]
-    if not newest.used:
-        print(f"{p.signal.name} was not heard: {newest.why}.")
-        return
-    t = newest.recording.start + newest.recording.seconds / 2
-    print(f"Heard {p.signal.name} on {newest.hz / 1e6:.5f} MHz, {by(found.late(t))} against the published orbit, give or take {2 * found.unsure(t):.0f} s. "
-          + told(found, t))
+    print(f"Read {len(frames)} frame{'' if len(frames) == 1 else 's'}" + (f", saved to {recorder.path.with_suffix('.kss')}" if frames else "") + ".")
+    for f in frames[-5:]:
+        print(line(f))
+
+
+def line(f):
+    when = datetime.fromtimestamp(f.time, timezone.utc).strftime("%H:%M:%S") if f.time else f"{f.at:7.2f} s"
+    return f"  {when}  {f.way:<18} {len(f.data):>4} bytes  " + " ".join(filter(None, [" to ".join(f.calls) if f.calls else "", f.text[:60]]))
+
+
+def read_it(args):
+    try:
+        from .frames import kiss, read_frames
+        from .recording import open_recording
+    except ImportError:
+        raise ValueError("Reading a recording needs numpy: pip install numpy") from None
+    frames = read_frames(open_recording(args.file, args.rate))
+    for f in frames:
+        print(line(f))
+        if args.hex:
+            print("    " + f.data.hex(" "))
+    print(f"{len(frames)} frame{'' if len(frames) == 1 else 's'}" + ("." if frames else ". It may use a format this does not know, or be too weak."))
+    if args.kiss and frames:
+        Path(args.kiss).write_bytes(kiss(frames))
+    return 0 if frames else 1
 
 
 def main(argv=None):
@@ -131,7 +161,7 @@ def main(argv=None):
     f.add_argument("--hours", type=float, default=24)
     f.add_argument("--forever", action="store_true", help="go on to the next pass, and the next")
     f.add_argument("--record", nargs="?", const=loop.RECORD, metavar="COMMAND",
-                   help="record each pass and correct the orbit from it. The command gets {hz}, {seconds} and {file}; left out, it uses rtl_fm")
+                   help="record each pass, correct the orbit from it and read its frames. The command gets {hz}, {seconds} and {file}; left out, it uses rtl_fm")
     f.add_argument("--folder", help="where recordings go")
     m = commands.add_parser("add", help="save a satellite of your own, from its two-line element set")
     m.add_argument("orbit", help="a file with the two lines, such as a launch provider sends")
@@ -151,6 +181,11 @@ def main(argv=None):
     i.add_argument("--mhz", type=float, help="what the receiver was tuned to, if the file does not say")
     i.add_argument("--rate", type=float, help="samples per second, for raw files")
     i.add_argument("--orbits", metavar="FILE", help="CelesTrak CSV or two-line elements from the day of the recording, if it is more than a few days old")
+    d = commands.add_parser("read", help="read the data frames in a recording")
+    d.add_argument("file", help="WAV with I and Q or a receiver's sound, or raw samples such as .cf32")
+    d.add_argument("--rate", type=float, help="samples per second, for raw files that do not say")
+    d.add_argument("--hex", action="store_true", help="show every byte")
+    d.add_argument("--kiss", metavar="FILE", help="save the frames for other telemetry software")
     r = commands.add_parser("refine", help="correct a satellite's orbit from recordings of its passes, and print it")
     r.add_argument("orbit", help="a catalog number, or a file with the orbit you have now")
     r.add_argument("files", nargs="+", help="recordings of the same satellite; two passes hours apart do far better than one")
@@ -171,6 +206,8 @@ def main(argv=None):
             s = loop.add(Path(args.orbit).read_text(), args.mhz, args.mode, args.baud, args.watts, args.name)
             print(f"Saved {s.name}, {s.norad}, on {s.mhz:.4f} MHz. It is now in: pass-margin next")
             return 0
+        if args.command == "read":
+            return read_it(args)
         station = Station.here()
         if args.command == "identify":
             return name_it(args, station)

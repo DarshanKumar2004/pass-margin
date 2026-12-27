@@ -25,3 +25,10 @@ fieldset:has(#file:focus-visible) #drop { outline: 2px solid var(--heard); outli
 #pictures path { fill: none; stroke: #ff9a52; stroke-width: 1.75; vector-effect: non-scaling-stroke; }
 #pictures path.old { stroke: #e3ecee; stroke-dasharray: 6 5; stroke-width: 1.5; }
 #pictures p { font-size: .9375rem; margin-top: 8px; }
+#sent { margin-top: 28px; }
+#frames { list-style: none; padding: 0; margin: 12px 0; max-width: 760px; }
+#frames summary { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 4px 14px; padding: 10px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-weight: 400; font-size: 1rem; }
+#frames .when, #frames .size { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#frames .words { overflow-wrap: anywhere; }
+#frames pre { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; margin: 10px 0; overflow-x: auto; font: 13px/1.55 ui-monospace, monospace; }
+@media (max-width: 560px) { #frames summary { grid-template-columns: 1fr auto; } #frames .words { grid-column: 1 / -1; grid-row: 2; } }
