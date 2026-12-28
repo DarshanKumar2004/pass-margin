@@ -48,6 +48,28 @@ import { openRecording, readFrames, kiss } from './src/index.js';
 for (const f of await readFrames(await openRecording(file))) console.log(f.at, f.way, f.from, f.to, f.text, f.data);
 ```
 
+## Turn the bytes into readings
+
+Paste the C struct your satellite sends, straight from its flight code, and each field gets its name, value and unit. You don't say where the struct starts or which byte comes first: both are worked out from the frames.
+
+```c
+typedef struct __attribute__((packed)) {
+    uint8_t  kind;               // = 1            a value it always has
+    uint16_t battery_voltage;    // mV
+    int16_t  temp[2];            // 0.1 degC
+    uint8_t  bus_voltage;        // / 20 + 3 V
+    mode_t   mode : 4;           //                enums show their names
+} beacon_t;
+```
+
+```js
+import { readFields, show } from './src/index.js';
+const found = readFields(headerText, frames);
+for (const f of found.rows[0].fields) console.log(f.name, show(f));
+```
+
+It follows gcc's layout: padding, `packed`, `#pragma pack`, bit fields, unions, nested structs, enums, `#define` and `#if`. In 11,000 random structs, in both byte orders, every field read as gcc reads it. It also gave sensible values for real beacons of GOMX-3, MYSAT-1, KR01 and VZLUSAT-2, with structs written from the public descriptions of them. A satellite that mixes byte orders in one struct is not supported. When the byte order is a guess, it says so.
+
 On 92 real recordings in a [public collection](https://github.com/daniestevez/satellite-recordings), it read 198 frames from 44, among them CAPE-3 (`samples/cape3.wav`). Most of the others use formats it does not know. In 95 minutes of noise it found none. Its reading of I and Q was tested by putting those real signals back on a carrier with Doppler and noise. It gives you the bytes: what each one means is up to the satellite's own telemetry format.
 
 ## Correct an orbit from your recordings

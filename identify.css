@@ -32,3 +32,12 @@ fieldset:has(#file:focus-visible) #drop { outline: 2px solid var(--heard); outli
 #frames .words { overflow-wrap: anywhere; }
 #frames pre { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; margin: 10px 0; overflow-x: auto; font: 13px/1.55 ui-monospace, monospace; }
 @media (max-width: 560px) { #frames summary { grid-template-columns: 1fr auto; } #frames .words { grid-column: 1 / -1; grid-row: 2; } }
+#means { margin-top: 28px; max-width: 760px; }
+#means h2 + .note { margin: 6px 0 12px; }
+#means > label { display: block; margin-top: 22px; }
+#header { margin-top: 6px; font-size: 13px; line-height: 1.5; white-space: pre; overflow-x: auto; }
+#headerPick { display: inline-block; margin: 0; } #headerFile:focus-visible { outline: 0; } .acts:has(#headerFile:focus-visible) #headerPick { outline: 2px solid var(--heard); outline-offset: 2px; }
+#wrong label { display: block; margin-top: 10px; max-width: 320px; }
+#readings table { margin-bottom: 14px; } #readings caption { text-align: left; font-weight: 600; padding: 6px 0; }
+#readings th, #readings td { white-space: normal; text-align: left; font-weight: 400; padding: 6px 14px 6px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: top; }
+#readings thead th { color: var(--muted); font-size: .875rem; } #readings td:last-child { padding-right: 0; }

@@ -382,6 +382,12 @@ def heard_from(orbit, station, hz, rec):
     return expected
 
 
+def from_kiss(data):
+    """The frames in a KISS file, from this or from other software."""
+    parts = [p.replace(b"\xdb\xdc", b"\xc0").replace(b"\xdb\xdd", b"\xdb") for p in bytes(data).split(b"\xc0") if len(p) > 1 and not p[0] & 15]
+    return [Frame(float(i), p[1:], "KISS") for i, p in enumerate(parts)]
+
+
 def kiss(frames):
     """The frames as a KISS file, which other telemetry software reads."""
     return b"".join(b"\xc0\x00" + f.data.replace(b"\xdb", b"\xdb\xdd").replace(b"\xc0", b"\xdb\xdc") + b"\xc0" for f in frames)

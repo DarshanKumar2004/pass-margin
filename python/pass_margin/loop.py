@@ -171,6 +171,33 @@ def read(p, path, found=None):
     return frames
 
 
+# ---- what the bytes mean
+
+def describe(norad, header, **options):
+    """Keeps the C struct of a satellite's frames, so each pass is turned into readings. options are those of read_fields()."""
+    from .fields import structs
+    structs(header, options.get("target", "arm"))
+    _write(home() / "layouts" / f"{int(norad)}.json", {"header": header, **{k: v for k, v in options.items() if v is not None}})
+
+
+def described(norad):
+    """What describe() kept for a satellite, or None."""
+    return _read(home() / "layouts" / f"{int(norad)}.json", None)
+
+
+def readings(norad, frames):
+    """Reads frames as describe() said, and adds the values to readings/<catalog number>.csv. Returns (found, that file)."""
+    from .fields import read_fields
+    kept = described(norad)
+    found = read_fields(kept.pop("header"), frames, **kept)
+    path = home() / "readings" / f"{int(norad)}.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fresh = not path.exists()
+    with path.open("a", encoding="utf-8", newline="") as f:
+        f.write(found.csv(head=fresh))
+    return found, path
+
+
 class Recorder:
     """Runs a recording program for the length of a pass and a little more.
 
