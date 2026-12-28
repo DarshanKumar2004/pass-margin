@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import loop
+from .fields import TARGETS, read_fields
 from .hamlib import Radio, Rotator, track
 from .link import ANTENNAS, PLACES
 from .orbit import Orbit
-from .passes import upcoming
+from .passes import signal, upcoming
 from .station import Station
 
 
@@ -123,6 +124,14 @@ def study(p, recorder):
     print(f"Read {len(frames)} frame{'' if len(frames) == 1 else 's'}" + (f", saved to {recorder.path.with_suffix('.kss')}" if frames else "") + ".")
     for f in frames[-5:]:
         print(line(f))
+    if frames and loop.described(p.signal.norad):
+        try:
+            found, path = loop.readings(p.signal.norad, frames)
+        except (ValueError, OSError) as error:
+            print(f"No readings: {error}", file=sys.stderr)
+            return
+        tell(found)
+        print(f"Added to {path}")
 
 
 def line(f):
@@ -130,13 +139,33 @@ def line(f):
     return f"  {when}  {f.way:<18} {len(f.data):>4} bytes  " + " ".join(filter(None, [" to ".join(f.calls) if f.calls else "", f.text[:60]]))
 
 
+def tell(found):
+    """The newest value of each field, and what was assumed to get it."""
+    newest = found.latest()
+    wide = max(len(name) for _, name in newest) if newest else 0
+    for kind in dict.fromkeys(r.struct for r in found.rows):
+        rows = [r for r in found.rows if r.struct == kind]
+        print(f"{kind}, from {len(rows)} frame{'' if len(rows) == 1 else 's'}" + (f". {rows[-1].left} bytes after it are not described" if rows[-1].left else ""))
+        for (k, name), f in newest.items():
+            if k == kind:
+                print(f"  {name:<{wide}}  {f}")
+    print(f"Read with the {'highest' if found.order == 'big' else 'lowest'} byte first" + (". " if found.sure else ", which is a guess here: say --order if it is wrong. ") + found.note)
+
+
+def layout(args):
+    norad = int(args.satellite) if args.satellite.isdigit() else signal(args.satellite).norad
+    loop.describe(norad, Path(args.header).read_text(encoding="utf-8", errors="replace"), order=args.order, skip=args.skip, name=args.struct_name, target=args.target)
+    print(f"Saved for {norad}. After each recorded pass its frames become readings.")
+    return 0
+
+
 def read_it(args):
     try:
-        from .frames import kiss, read_frames
+        from .frames import from_kiss, kiss, read_frames
         from .recording import open_recording
     except ImportError:
         raise ValueError("Reading a recording needs numpy: pip install numpy") from None
-    frames = read_frames(open_recording(args.file, args.rate))
+    frames = from_kiss(Path(args.file).read_bytes()) if args.file.lower().endswith((".kss", ".kiss")) else read_frames(open_recording(args.file, args.rate))
     for f in frames:
         print(line(f))
         if args.hex:
@@ -144,6 +173,11 @@ def read_it(args):
     print(f"{len(frames)} frame{'' if len(frames) == 1 else 's'}" + ("." if frames else ". It may use a format this does not know, or be too weak."))
     if args.kiss and frames:
         Path(args.kiss).write_bytes(kiss(frames))
+    if args.struct and frames:
+        found = read_fields(Path(args.struct).read_text(encoding="utf-8", errors="replace"), frames, args.order, args.skip, args.struct_name, args.target)
+        tell(found)
+        if args.csv:
+            Path(args.csv).write_text(found.csv(), encoding="utf-8", newline="")
     return 0 if frames else 1
 
 
@@ -186,6 +220,16 @@ def main(argv=None):
     d.add_argument("--rate", type=float, help="samples per second, for raw files that do not say")
     d.add_argument("--hex", action="store_true", help="show every byte")
     d.add_argument("--kiss", metavar="FILE", help="save the frames for other telemetry software")
+    d.add_argument("--struct", metavar="HEADER", help="a C header with the struct your satellite sends, to turn the bytes into named values")
+    d.add_argument("--csv", metavar="FILE", help="save every value, with --struct")
+    k = commands.add_parser("layout", help="save the C struct a satellite sends, so each recorded pass gives readings")
+    k.add_argument("satellite", help="a catalog number or a name")
+    k.add_argument("header", help="the C header from its flight code")
+    for c in (d, k):
+        c.add_argument("--order", choices=("little", "big"), help="which byte comes first, if it is worked out wrong")
+        c.add_argument("--skip", type=int, metavar="BYTES", help="bytes before the struct, if they are worked out wrong")
+        c.add_argument("--struct-name", metavar="NAME", help="use only this struct from the header")
+        c.add_argument("--target", choices=tuple(TARGETS), default="arm", help="the chip the code runs on (arm)")
     r = commands.add_parser("refine", help="correct a satellite's orbit from recordings of its passes, and print it")
     r.add_argument("orbit", help="a catalog number, or a file with the orbit you have now")
     r.add_argument("files", nargs="+", help="recordings of the same satellite; two passes hours apart do far better than one")
@@ -206,6 +250,8 @@ def main(argv=None):
             s = loop.add(Path(args.orbit).read_text(), args.mhz, args.mode, args.baud, args.watts, args.name)
             print(f"Saved {s.name}, {s.norad}, on {s.mhz:.4f} MHz. It is now in: pass-margin next")
             return 0
+        if args.command == "layout":
+            return layout(args)
         if args.command == "read":
             return read_it(args)
         station = Station.here()

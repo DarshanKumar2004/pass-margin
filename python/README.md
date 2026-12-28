@@ -51,6 +51,28 @@ for f in read_frames("pass.wav"):
 
 On 92 real recordings in a [public collection](https://github.com/daniestevez/satellite-recordings) it read 198 frames from 44, CAPE-3 among them. Most of the others use formats it does not know.
 
+## Turn the bytes into readings
+
+Give the C header from your flight code, and the frames become named values with units:
+
+```sh
+pass-margin read pass.wav --struct beacon.h --csv pass.csv   # or a .kss file from other software
+pass-margin layout "My CubeSat" beacon.h                      # from now on, after each recorded pass
+```
+
+With `layout`, `track --record` prints the newest values after each pass and adds them all to `readings/<catalog number>.csv` in the data folder (`~/.local/share/pass-margin`, or `PASS_MARGIN_DATA`).
+
+A comment beside a field gives its scale and unit, such as `// mV`, `// 0.1 degC` or `// / 20 + 3 V`. `// = 1` is a value the field always has, which tells kinds of frames apart. Where the struct starts and which byte comes first are worked out from the frames. If that goes wrong, say `--skip` and `--order`. `--target` is the chip the code runs on, `arm` unless given: `esp32`, `msp430` or `avr`. The `msp430` and `avr` sizes have not been compared with their own compilers.
+
+```python
+from pass_margin import read_fields, read_frames
+found = read_fields(open("beacon.h").read(), read_frames("pass.wav"))
+for f in found.rows[-1].fields:
+    print(f.name, f.value, f.unit, f.label)
+```
+
+This part needs nothing but the standard library. Try it with `samples/gomx3.wav` and `samples/gomx3.h`.
+
 ## Name the satellite in a recording
 
 After a launch, or when an unknown signal turns up, this says which satellite a recording holds:

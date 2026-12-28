@@ -22,6 +22,7 @@
       <legend>Your recording</legend>
       <label id="drop" for="file"><strong>Drop a recording here</strong><span>or choose a file. WAV from SDR#, SDR++, HDSDR or gqrx, raw samples such as .cf32, or the sound of a receiver. It stays on your computer.</span></label>
       <input id="file" type="file" class="sr">
+      <button type="button" id="gomx" class="quiet">Try a real one from GOMX-3</button>
       <button type="button" id="real" class="quiet">Try a real one from CAPE-3</button>
       <button type="button" id="example" class="quiet">Try a made-up pass</button>
     </fieldset>
@@ -65,6 +66,21 @@
       <progress id="sentBar" max="1" value="0" hidden></progress>
       <ol id="frames"></ol>
       <button type="button" id="save" class="quiet" hidden>Save the frames as KISS</button>
+      <div id="means" hidden>
+        <h2 id="meansTitle">What the bytes mean</h2>
+        <p class="note" id="meansNote" role="status"></p>
+        <div id="readings"></div>
+        <button type="button" id="csv" class="quiet" hidden>Save the readings as CSV</button>
+        <label for="header">The struct your satellite sends, from its flight code</label>
+        <textarea id="header" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="typedef struct __attribute__((packed)) {&#10;    uint32_t uptime;           // s&#10;    uint16_t battery_voltage;  // mV&#10;    int16_t  temp[2];          // 0.1 degC&#10;} beacon_t;"></textarea>
+        <div class="acts"><label class="quiet" id="headerPick" for="headerFile">Open a header file</label><input id="headerFile" type="file" accept=".h,.hpp,.c,.txt" class="sr"></div>
+        <details id="wrong">
+          <summary>Do the values look wrong?</summary>
+          <label>Byte order<select id="order"><option value="">Work it out</option><option value="little">Lowest byte first</option><option value="big">Highest byte first</option></select></label>
+          <label>The code runs on<select id="target"><option value="arm">ARM, such as STM32</option><option value="esp32">ESP32 or Linux</option><option value="msp430">MSP430</option><option value="avr">AVR</option></select></label>
+          <label>Bytes before the struct<input id="skip" type="number" min="0" max="2000" step="1" placeholder="Work it out"></label>
+        </details>
+      </div>
     </section>
     <section id="list" hidden>
       <h2 id="listTitle"></h2>
@@ -79,6 +95,7 @@
         <li>Satellites launched together can fly the same path a few seconds apart. Then it shows more than one, because the recording can't tell them apart.</li>
         <li>In 160 simulated passes with 1,491 satellites to choose from, it put the right one first 146 times. It gave a sure answer in 94 of them, and all 94 were right. It has not been tried on a recording from a real radio yet.</li>
         <li>Reading the data works on I and Q, and on the sound of an FM or SSB receiver. It knows AX.25 (FSK, AFSK and BPSK, with or without G3RUH), GomSpace AX100 and AX5043 with error correction, from 1,200 to 19,200 baud. A frame is shown only if its checksum or error correction holds. It read 198 frames from 44 of 92 real recordings in a <a href="https://github.com/daniestevez/satellite-recordings">public collection</a>. The rest mostly use formats it does not know.</li>
+        <li>Turning bytes into readings follows the layout a C compiler uses, with padding, bit fields, unions, enums and #define. A comment such as <code>// mV</code>, <code>// 0.1 degC</code> or <code>// / 20 + 3 V</code> beside a field gives its scale and unit, and <code>// = 1</code> a value it always has. The start of the struct and the byte order are worked out from the frames. In 11,000 random structs it read every field as the GCC compiler does. The struct is kept in your browser for next time.</li>
         <li>Your file is read in your browser and never uploaded.</li>
       </ul>
       <p>Built with Claude, Anthropic's AI model. Orbits from <a href="https://celestrak.org">CelesTrak</a>, or <a href="https://db.satnogs.org">SatNOGS DB</a> when CelesTrak refuses. Orbit code from <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (MIT). Satellite frequencies from <a href="https://db.satnogs.org">SatNOGS DB</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, shortened into a smaller list. <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python#name-the-satellite-in-a-recording">The same thing as a command and a Python library</a>.</p>

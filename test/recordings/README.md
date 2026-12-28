@@ -1,1 +1,1 @@
-Real recordings of satellites, from [daniestevez/satellite-recordings](https://github.com/daniestevez/satellite-recordings), which is in the public domain. `picsat.wav` and `samples/cape3.wav` are cut shorter.
+Real recordings of satellites, from [daniestevez/satellite-recordings](https://github.com/daniestevez/satellite-recordings), which is in the public domain. `picsat.wav`, `samples/cape3.wav` and `samples/gomx3.wav` are cut shorter. The frames in `../readings.json` come from the same collection. `../structs.json` holds random structs and what gcc read from them.

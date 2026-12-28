@@ -1,10 +1,10 @@
 """Which satellites a ground station will hear next, and following them."""
 from .hamlib import HamlibError, Radio, Rotator, track
-from .loop import Recorder, add, corrected, learn, use
+from .fields import read_fields, structs
+from .loop import Recorder, add, corrected, describe, learn, readings, use
 from .orbit import Orbit, orbits
 from .passes import Pass, Sample, Signal, known, passes, signal, signals, upcoming
 from .station import Station, gps
-
 
 
 def __getattr__(name):  # these need numpy, which the rest does not
@@ -17,4 +17,4 @@ def __getattr__(name):  # these need numpy, which the rest does not
 
 
 __all__ = ["HamlibError", "Orbit", "Pass", "Radio", "Recorder", "Rotator", "Sample", "Signal", "Station",
-           "add", "corrected", "gps", "identify", "kiss", "known", "learn", "open_recording", "orbits", "passes", "read_frames", "refine", "signal", "signals", "track", "upcoming", "use"]
+           "add", "corrected", "describe", "gps", "identify", "kiss", "known", "learn", "open_recording", "orbits", "passes", "read_fields", "read_frames", "readings", "refine", "signal", "signals", "structs", "track", "upcoming", "use"]

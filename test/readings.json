@@ -1,0 +1,917 @@
+[
+ {
+  "name": "MYSAT-1",
+  "header": "#pragma pack(push, 1)\ntypedef struct {\n  char     callsign[5];\n  uint8_t  obc_mode;\n  uint32_t obc_reset_counter;\n  uint32_t obc_uptime;            // s\n  uint8_t  gyro_norm;\n  uint32_t eps_boot_counter;\n  uint8_t  eps_last_boot_cause;\n  uint8_t  eps_battery_mode;\n  uint32_t timestamp;\n  uint8_t  obc_temp, obc_daughter_board_temp;   // -128 degC\n  uint8_t  battery_temp, eps_board_temp, antenna_temp, radio_temp, adcs_temp; // -128 degC\n  uint8_t  obc_3v3, obc_5v0, radio_voltage, battery_voltage; // 0.1 V\n  uint16_t obc_5v0_current, solar_current, system_current;   // mA\n} mysat1_beacon_t;\n#pragma pack(pop)\n",
+  "options": {},
+  "frames": [
+   "4136384d5902160000003b840600035b0100000003481bbb5c898c87878a898c210052530000cd008f00"
+  ],
+  "order": "little",
+  "sure": true,
+  "note": "",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "mysat1_beacon_t",
+    "start": 0,
+    "left": 0,
+    "fields": [
+     [
+      "callsign",
+      "A68MY"
+     ],
+     [
+      "obc_mode",
+      "2"
+     ],
+     [
+      "obc_reset_counter",
+      "22"
+     ],
+     [
+      "obc_uptime",
+      "427067 s"
+     ],
+     [
+      "gyro_norm",
+      "3"
+     ],
+     [
+      "eps_boot_counter",
+      "347"
+     ],
+     [
+      "eps_last_boot_cause",
+      "0"
+     ],
+     [
+      "eps_battery_mode",
+      "3"
+     ],
+     [
+      "timestamp",
+      "2019-04-20 13:14:48 UTC"
+     ],
+     [
+      "obc_temp",
+      "9 °C"
+     ],
+     [
+      "obc_daughter_board_temp",
+      "12 °C"
+     ],
+     [
+      "battery_temp",
+      "7 °C"
+     ],
+     [
+      "eps_board_temp",
+      "7 °C"
+     ],
+     [
+      "antenna_temp",
+      "10 °C"
+     ],
+     [
+      "radio_temp",
+      "9 °C"
+     ],
+     [
+      "adcs_temp",
+      "12 °C"
+     ],
+     [
+      "obc_3v3",
+      "3.3 V"
+     ],
+     [
+      "obc_5v0",
+      "0 V"
+     ],
+     [
+      "radio_voltage",
+      "8.2 V"
+     ],
+     [
+      "battery_voltage",
+      "8.3 V"
+     ],
+     [
+      "obc_5v0_current",
+      "0 mA"
+     ],
+     [
+      "solar_current",
+      "205 mA"
+     ],
+     [
+      "system_current",
+      "143 mA"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "KR01",
+  "header": "typedef struct { uint8_t head[6]; uint8_t mode; uint8_t battery; /* / 20 + 3 V */ uint8_t batcur; // / 127 - 1 A\n uint8_t bus3v3, bus5v; // / 40 A\n uint8_t temp_comm, temp_eps, temp_bat; // / 4 - 15 degC\n enum {DEBUG_GND, INITIAL, COMMISSIONING, MISSION, COMM, POWERSAFE=17, DETUMBLE, DEBUG, STANDBY=32} mode2:8; } kr01;\n",
+  "options": {},
+  "frames": [
+   "43e88fcf00ee0069870700647054021a9800"
+  ],
+  "order": "little",
+  "sure": true,
+  "note": "",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "kr01",
+    "start": 0,
+    "left": 3,
+    "fields": [
+     [
+      "head[0]",
+      "67"
+     ],
+     [
+      "head[1]",
+      "232"
+     ],
+     [
+      "head[2]",
+      "143"
+     ],
+     [
+      "head[3]",
+      "207"
+     ],
+     [
+      "head[4]",
+      "0"
+     ],
+     [
+      "head[5]",
+      "238"
+     ],
+     [
+      "mode",
+      "0"
+     ],
+     [
+      "battery",
+      "8.25 V"
+     ],
+     [
+      "batcur",
+      "0.06299213 A"
+     ],
+     [
+      "bus3v3",
+      "0.175 A"
+     ],
+     [
+      "bus5v",
+      "0 A"
+     ],
+     [
+      "temp_comm",
+      "10 °C"
+     ],
+     [
+      "temp_eps",
+      "13 °C"
+     ],
+     [
+      "temp_bat",
+      "6 °C"
+     ],
+     [
+      "mode2",
+      "COMMISSIONING"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "VZLUSAT-2",
+  "header": "typedef struct __attribute__((packed)) { uint8_t cmd; // = 0x56\n char id[8]; uint32_t obc_timestamp, obc_boot_count, obc_reset_cause; uint16_t vbatt; // mV\n uint16_t cursun, cursys; // mA\n int16_t temp_bat; // degC\n int16_t temp_pa; // 0.1 degC\n uint32_t tx_count, rx_count; } beacon_t;\n",
+  "options": {},
+  "frames": [
+   "83a49200565a4c555341542d3239fd109f000001cd00000100000000000000fed4011b000006fc000000ae0f0f684c",
+   "83a49200565a4c555341542d3239fd10a3000001cd00000100000000000000fed4011b000006fd000000af557e3fde",
+   "83a49200565a4c555341542d3239fd10a6000001cd00000100000000000000fed4011b000006fe000000b07028dab0",
+   "83a4920003000000000101907499000095d39d9bdc5cdd9301052b8248693dd94b9cb2b631e5e60bd398a70e49123bdee6d879c2345755355c80b7a5e9f47e349030eac215d1cde86974f6b2873109abcd64",
+   "83a4920003000000000201907499000195d39d9bdc5cdd9301052b8248693dd94b9cb2b631e5e60bd398a70e49123bdee6d879c2345755355c80b7a5e9f47e349030eac215d1cde86974f6b28731733a1522"
+  ],
+  "order": "big",
+  "sure": true,
+  "note": "",
+  "missed": 2,
+  "rows": [
+   {
+    "struct": "beacon_t",
+    "start": 4,
+    "left": 0,
+    "fields": [
+     [
+      "cmd",
+      "86"
+     ],
+     [
+      "id",
+      "ZLUSAT-2"
+     ],
+     [
+      "obc_timestamp",
+      "2000-10-30 06:09:35 UTC"
+     ],
+     [
+      "obc_boot_count",
+      "461"
+     ],
+     [
+      "obc_reset_cause",
+      "256"
+     ],
+     [
+      "vbatt",
+      "0 mV"
+     ],
+     [
+      "cursun",
+      "0 mA"
+     ],
+     [
+      "cursys",
+      "0 mA"
+     ],
+     [
+      "temp_bat",
+      "-300 °C"
+     ],
+     [
+      "temp_pa",
+      "28.3 °C"
+     ],
+     [
+      "tx_count",
+      "1788"
+     ],
+     [
+      "rx_count",
+      "174"
+     ]
+    ]
+   },
+   {
+    "struct": "beacon_t",
+    "start": 4,
+    "left": 0,
+    "fields": [
+     [
+      "cmd",
+      "86"
+     ],
+     [
+      "id",
+      "ZLUSAT-2"
+     ],
+     [
+      "obc_timestamp",
+      "2000-10-30 06:09:39 UTC"
+     ],
+     [
+      "obc_boot_count",
+      "461"
+     ],
+     [
+      "obc_reset_cause",
+      "256"
+     ],
+     [
+      "vbatt",
+      "0 mV"
+     ],
+     [
+      "cursun",
+      "0 mA"
+     ],
+     [
+      "cursys",
+      "0 mA"
+     ],
+     [
+      "temp_bat",
+      "-300 °C"
+     ],
+     [
+      "temp_pa",
+      "28.3 °C"
+     ],
+     [
+      "tx_count",
+      "1789"
+     ],
+     [
+      "rx_count",
+      "175"
+     ]
+    ]
+   },
+   {
+    "struct": "beacon_t",
+    "start": 4,
+    "left": 0,
+    "fields": [
+     [
+      "cmd",
+      "86"
+     ],
+     [
+      "id",
+      "ZLUSAT-2"
+     ],
+     [
+      "obc_timestamp",
+      "2000-10-30 06:09:42 UTC"
+     ],
+     [
+      "obc_boot_count",
+      "461"
+     ],
+     [
+      "obc_reset_cause",
+      "256"
+     ],
+     [
+      "vbatt",
+      "0 mV"
+     ],
+     [
+      "cursun",
+      "0 mA"
+     ],
+     [
+      "cursys",
+      "0 mA"
+     ],
+     [
+      "temp_bat",
+      "-300 °C"
+     ],
+     [
+      "temp_pa",
+      "28.3 °C"
+     ],
+     [
+      "tx_count",
+      "1790"
+     ],
+     [
+      "rx_count",
+      "176"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "GOMX-3",
+  "header": "// The beacon of GOMX-3, a CubeSat by GomSpace that listened to aircraft from orbit (2015 to 2016).\n// Written for this example from the public description of its beacon in gr-satellites. It is not the satellite's own code.\n#include <stdint.h>\n#define PACKED __attribute__((packed))\n#define PANELS 3\n\ntypedef struct PACKED {\n    uint32_t timestamp;\n    uint16_t boost_voltage[PANELS];     // mV\n    uint16_t battery_voltage;           // mV\n    uint16_t output_current[7];         // mA\n    uint16_t input_current[PANELS];     // mA\n    uint16_t sun_current;               // mA\n    uint16_t system_current;            // mA\n    int16_t  temp[6];                   // degC\n    uint8_t  battery_mode;\n} power_t;\n\ntypedef struct PACKED {\n    uint32_t timestamp;\n    int16_t  board_temp, amplifier_temp;    // 0.1 degC\n    int16_t  last_rssi;                     // dBm\n    int16_t  last_frequency_error;          // Hz\n    int16_t  background_rssi;               // dBm\n} radio_t;\n\ntypedef struct PACKED {\n    uint32_t timestamp;\n    uint16_t boom_current[2], flash_current;    // mA\n    int16_t  temp[2];                           // 0.1 degC\n} computer_t;\n\ntypedef struct PACKED {\n    uint32_t timestamp;\n    uint16_t boom_current[2], flash_current, pwm_current, gps_current, wheel_current;   // mA\n    int16_t  temp[2];                           // 0.1 degC\n} attitude_t;\n\ntypedef struct PACKED {\n    uint32_t timestamp;\n    uint16_t current[7];                        // mA\n    uint32_t last_aircraft;                     // its ICAO address\n    float    last_latitude, last_longitude;     // deg\n    uint32_t last_altitude;\n    uint32_t last_time;\n} aircraft_t;\n\ntypedef struct PACKED {\n    uint8_t    kind;                            // = 0\n    power_t    power;\n    radio_t    radio;\n    computer_t computer;\n    attitude_t attitude;\n    aircraft_t aircraft;\n} gomx3_beacon_t;\n",
+  "options": {},
+  "frames": [
+   "88a7800103572f0ea23f465adebebb21fabe2ffdcbbef901363bd6b3593da3385fbb82f3873f7f2d993a9fc873bb199893ba0c3e5bc0033fd0bfd74b39bf9bbb35437f1a8d4328af54c4008f7ac2957e14b508680a36636323b6508af6b487ff46572f0ea2c0033fd0bfd74b39bf9bbb3543800bcc4323f707c3ff22f8c294e958572f0ea200572f0ea23f48c867becd5e3fbdd7803dbeec3e07bb867bce3ad5c5d2b9faf11a572f0ea24a96599349d5c0874a80984b442bcf0b45d3c617c5615fab79b2a0ae",
+   "8aa8c101000102030405060708090a0b0c0d0e0f10111213cc79ebe6",
+   "82a7800100572f0eac2d5f2d6c1e1d3b3000ae0044000000440060000800720072019c00af01c100bdfffcfffdfffbfffafff9fff903572f0eacffc5ffcaffa1fd8cff94572f0eac000000040000ffbbffbb572f0eac0006000500010001000d00beffb3ffb5572f0eac00ca00290001000900150023001f003452064224e7b83fe3240000000e5b572f0eabb69ca6f9",
+   "88a7800100572f0eacc1390000c1960000bfe0000000000000c1540000417c0000c1800000c0ab16494134f4d242bca4ee428dabb601c31ced3e438e82fec31f587101426c00004338000042bc000043e100004290000001be82a6603cc899ac3ce163403b03bc4839fb5633ba69a7bf01c01a6104bfc93574bef96f49572f0eac000000000001002f00e53dcbadfa3e9dc2a1bd3860afbd225ec33bf80e0f010606030301017dc88d1d",
+   "88a7800101572f0eac000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bcd4fa2fbf47804a3ef5f683000000000000000000000000c1790000c1590000c0e40000c0ff0000c12d8000c11e8000bf9000003eb00000572f0eacfdfdfdfdfdfd01fdce5acd96",
+   "88a7800102572f0eac3f4890f0bec92bb4bdf02411beef167cb98c4990bb6795c339db47ea000000000000000000000000bb892b5d3b81cc0b3881eb12383f158036f5db0035bfbc0c328e8a9c32a2283b328f6d52000000000000000000000000000000000000000000000000bd8a3ef3bf58dd133f06ebb6c322d2c643943dd8c325a196bd8a3ef3bf58dd133f06ebb600000000000000000000000000572f0eac4142bfd6758a0ce54a968cbc49de029d4a7ef8d4441b9bc445d30a66c564d4a4572f0eac000000f3d1e826"
+  ],
+  "order": "big",
+  "sure": true,
+  "note": "",
+  "missed": 5,
+  "rows": [
+   {
+    "struct": "gomx3_beacon_t",
+    "start": 4,
+    "left": 0,
+    "fields": [
+     [
+      "kind",
+      "0"
+     ],
+     [
+      "power.timestamp",
+      "2016-05-08 10:02:20 UTC"
+     ],
+     [
+      "power.boost_voltage[0]",
+      "11615 mV"
+     ],
+     [
+      "power.boost_voltage[1]",
+      "11628 mV"
+     ],
+     [
+      "power.boost_voltage[2]",
+      "7709 mV"
+     ],
+     [
+      "power.battery_voltage",
+      "15152 mV"
+     ],
+     [
+      "power.output_current[0]",
+      "174 mA"
+     ],
+     [
+      "power.output_current[1]",
+      "68 mA"
+     ],
+     [
+      "power.output_current[2]",
+      "0 mA"
+     ],
+     [
+      "power.output_current[3]",
+      "68 mA"
+     ],
+     [
+      "power.output_current[4]",
+      "96 mA"
+     ],
+     [
+      "power.output_current[5]",
+      "8 mA"
+     ],
+     [
+      "power.output_current[6]",
+      "114 mA"
+     ],
+     [
+      "power.input_current[0]",
+      "114 mA"
+     ],
+     [
+      "power.input_current[1]",
+      "412 mA"
+     ],
+     [
+      "power.input_current[2]",
+      "175 mA"
+     ],
+     [
+      "power.sun_current",
+      "449 mA"
+     ],
+     [
+      "power.system_current",
+      "189 mA"
+     ],
+     [
+      "power.temp[0]",
+      "-4 °C"
+     ],
+     [
+      "power.temp[1]",
+      "-3 °C"
+     ],
+     [
+      "power.temp[2]",
+      "-5 °C"
+     ],
+     [
+      "power.temp[3]",
+      "-6 °C"
+     ],
+     [
+      "power.temp[4]",
+      "-7 °C"
+     ],
+     [
+      "power.temp[5]",
+      "-7 °C"
+     ],
+     [
+      "power.battery_mode",
+      "3"
+     ],
+     [
+      "radio.timestamp",
+      "2016-05-08 10:02:20 UTC"
+     ],
+     [
+      "radio.board_temp",
+      "-5.9 °C"
+     ],
+     [
+      "radio.amplifier_temp",
+      "-5.4 °C"
+     ],
+     [
+      "radio.last_rssi",
+      "-95 dBm"
+     ],
+     [
+      "radio.last_frequency_error",
+      "-628 Hz"
+     ],
+     [
+      "radio.background_rssi",
+      "-108 dBm"
+     ],
+     [
+      "computer.timestamp",
+      "2016-05-08 10:02:20 UTC"
+     ],
+     [
+      "computer.boom_current[0]",
+      "0 mA"
+     ],
+     [
+      "computer.boom_current[1]",
+      "4 mA"
+     ],
+     [
+      "computer.flash_current",
+      "0 mA"
+     ],
+     [
+      "computer.temp[0]",
+      "-6.9 °C"
+     ],
+     [
+      "computer.temp[1]",
+      "-6.9 °C"
+     ],
+     [
+      "attitude.timestamp",
+      "2016-05-08 10:02:20 UTC"
+     ],
+     [
+      "attitude.boom_current[0]",
+      "6 mA"
+     ],
+     [
+      "attitude.boom_current[1]",
+      "5 mA"
+     ],
+     [
+      "attitude.flash_current",
+      "1 mA"
+     ],
+     [
+      "attitude.pwm_current",
+      "1 mA"
+     ],
+     [
+      "attitude.gps_current",
+      "13 mA"
+     ],
+     [
+      "attitude.wheel_current",
+      "190 mA"
+     ],
+     [
+      "attitude.temp[0]",
+      "-7.7 °C"
+     ],
+     [
+      "attitude.temp[1]",
+      "-7.5 °C"
+     ],
+     [
+      "aircraft.timestamp",
+      "2016-05-08 10:02:20 UTC"
+     ],
+     [
+      "aircraft.current[0]",
+      "202 mA"
+     ],
+     [
+      "aircraft.current[1]",
+      "41 mA"
+     ],
+     [
+      "aircraft.current[2]",
+      "1 mA"
+     ],
+     [
+      "aircraft.current[3]",
+      "9 mA"
+     ],
+     [
+      "aircraft.current[4]",
+      "21 mA"
+     ],
+     [
+      "aircraft.current[5]",
+      "35 mA"
+     ],
+     [
+      "aircraft.current[6]",
+      "31 mA"
+     ],
+     [
+      "aircraft.last_aircraft",
+      "3428870"
+     ],
+     [
+      "aircraft.last_latitude",
+      "41.22629 °"
+     ],
+     [
+      "aircraft.last_longitude",
+      "1.774536 °"
+     ],
+     [
+      "aircraft.last_altitude",
+      "3675"
+     ],
+     [
+      "aircraft.last_time",
+      "2016-05-08 10:02:19 UTC"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "a header as flight code has it",
+  "header": "/* beacon.h\n * #define NOT 1\n */\n#ifndef BEACON_H\n#define BEACON_H\n#include <stdint.h>\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n#define CELLS (2u)\n#define PACKED __attribute__((__packed__))\n#define SQ(x) ((x)*(x))\n#if CELLS > 1 && !defined(OLD)\ntypedef uint16_t mv_t;\n#else\ntypedef uint8_t mv_t;\n#endif\ntypedef enum { SAFE, NOMINAL = 0x10, DOWNLINK, } sat_mode_t;\nstruct eps; /* forward */\nextern int foo(struct eps *p);\nstatic inline int bar(int a) { if (a) { return 1; } return 0; }\ntypedef struct PACKED eps_s {\n    mv_t cell[CELLS];      ///< mV\n    int16_t current;       /**< x 0.5 mA */\n    union { uint8_t flags; struct { uint8_t heater:1, deployed:1; uint8_t :0; }; };\n    /* 0.1 degC */\n    int16_t temp;\n    uint8_t version; // 3.3 V rail version\n    float rate[3]; // [deg/s]\n} eps_t;\ntypedef struct PACKED {\n    uint8_t kind; // = 0x42 beacon\n    sat_mode_t mode : 8;\n    uint32_t unix_time;\n    eps_t eps, spare_eps[1];\n    uint8_t reserved[3];\n    char msg[4];\n    uint8_t tail[];\n} Beacon;\nint send(const Beacon *b);\n#ifdef __cplusplus\n}\n#endif\n#endif\n",
+  "options": {},
+  "frames": [
+   "421000f153650410fa0f38ff02c9ff030000803f00000040000050400410fa0f38ff02c9ff030000803f000000400000504000000048690000010203"
+  ],
+  "order": "little",
+  "sure": true,
+  "note": "",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "Beacon",
+    "start": 0,
+    "left": 0,
+    "fields": [
+     [
+      "kind",
+      "66"
+     ],
+     [
+      "mode",
+      "NOMINAL"
+     ],
+     [
+      "unix_time",
+      "2023-11-14 22:13:20 UTC"
+     ],
+     [
+      "eps.cell[0]",
+      "4100 mV"
+     ],
+     [
+      "eps.cell[1]",
+      "4090 mV"
+     ],
+     [
+      "eps.current",
+      "-100 mA"
+     ],
+     [
+      "eps.flags",
+      "2"
+     ],
+     [
+      "eps.heater",
+      "0"
+     ],
+     [
+      "eps.deployed",
+      "1"
+     ],
+     [
+      "eps.temp",
+      "-5.5 °C"
+     ],
+     [
+      "eps.version",
+      "3"
+     ],
+     [
+      "eps.rate[0]",
+      "1 °/s"
+     ],
+     [
+      "eps.rate[1]",
+      "2 °/s"
+     ],
+     [
+      "eps.rate[2]",
+      "3.25 °/s"
+     ],
+     [
+      "spare_eps[0].cell[0]",
+      "4100 mV"
+     ],
+     [
+      "spare_eps[0].cell[1]",
+      "4090 mV"
+     ],
+     [
+      "spare_eps[0].current",
+      "-100 mA"
+     ],
+     [
+      "spare_eps[0].flags",
+      "2"
+     ],
+     [
+      "spare_eps[0].heater",
+      "0"
+     ],
+     [
+      "spare_eps[0].deployed",
+      "1"
+     ],
+     [
+      "spare_eps[0].temp",
+      "-5.5 °C"
+     ],
+     [
+      "spare_eps[0].version",
+      "3"
+     ],
+     [
+      "spare_eps[0].rate[0]",
+      "1 °/s"
+     ],
+     [
+      "spare_eps[0].rate[1]",
+      "2 °/s"
+     ],
+     [
+      "spare_eps[0].rate[2]",
+      "3.25 °/s"
+     ],
+     [
+      "msg",
+      "Hi"
+     ],
+     [
+      "tail[0]",
+      "1"
+     ],
+     [
+      "tail[1]",
+      "2"
+     ],
+     [
+      "tail[2]",
+      "3"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "enums of full size",
+  "header": "typedef enum { OFF, ON } state_t;\ntypedef struct { uint16_t v; /* mV */ state_t s; uint8_t n; } beacon_t;",
+  "options": {},
+  "frames": [
+   "740e00000100000009000000"
+  ],
+  "order": "little",
+  "sure": true,
+  "note": "It only fits if the compiler gave each enum the full int size.",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "beacon_t",
+    "start": 0,
+    "left": 0,
+    "fields": [
+     [
+      "v",
+      "3700 mV"
+     ],
+     [
+      "s",
+      "ON"
+     ],
+     [
+      "n",
+      "9"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "smallest enums",
+  "header": "typedef enum { OFF, ON } state_t;\ntypedef struct { uint16_t v; /* mV */ state_t s; uint8_t n; } beacon_t;",
+  "options": {},
+  "frames": [
+   "740e0109"
+  ],
+  "order": "little",
+  "sure": true,
+  "note": "",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "beacon_t",
+    "start": 0,
+    "left": 0,
+    "fields": [
+     [
+      "v",
+      "3700 mV"
+     ],
+     [
+      "s",
+      "ON"
+     ],
+     [
+      "n",
+      "9"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "no padding",
+  "header": "typedef enum { OFF, ON } state_t;\ntypedef struct { uint8_t a; uint32_t v; /* mV */ state_t s; uint8_t n; } beacon_t;",
+  "options": {},
+  "frames": [
+   "05740e00000109"
+  ],
+  "order": "little",
+  "sure": true,
+  "note": "It only fits without the padding a compiler adds, as in a packed struct.",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "beacon_t",
+    "start": 0,
+    "left": 0,
+    "fields": [
+     [
+      "a",
+      "5"
+     ],
+     [
+      "v",
+      "3700 mV"
+     ],
+     [
+      "s",
+      "ON"
+     ],
+     [
+      "n",
+      "9"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "name": "given",
+  "header": "typedef enum { OFF, ON } state_t;\ntypedef struct { uint16_t v; /* mV */ state_t s; uint8_t n; } beacon_t;",
+  "options": {
+   "order": "big",
+   "skip": 3
+  },
+  "frames": [
+   "0102030e7401093f3f"
+  ],
+  "order": "big",
+  "sure": true,
+  "note": "",
+  "missed": 0,
+  "rows": [
+   {
+    "struct": "beacon_t",
+    "start": 3,
+    "left": 2,
+    "fields": [
+     [
+      "v",
+      "3700 mV"
+     ],
+     [
+      "s",
+      "ON"
+     ],
+     [
+      "n",
+      "9"
+     ]
+    ]
+   }
+  ]
+ }
+]

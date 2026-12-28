@@ -1,6 +1,7 @@
 import { hand } from './handoff.js';
 import { openRecording } from './src/recording.js';
-import { $, place, orbits, useOrbits, onChange, waterfall, trail, clock, mhz } from './shared.js';
+import { fieldsCsv, readFields, show as text } from './src/fields.js';
+import { $, store, place, orbits, useOrbits, onChange, waterfall, trail, clock, mhz } from './shared.js';
 
 let file = null, example = false, worker = null, result = null, reader = null, frames = [], real = false;
 let sound = false; // a receiver's sound that does not say when and where it was tuned, so there is only data to look for
@@ -34,10 +35,10 @@ function showFrames({ error }) {
     const pre = make('pre', dump(f.data)); pre.tabIndex = 0;
     d.append(s, pre); li.append(d); return li;
   }));
-  $('save').hidden = !n;
+  $('save').hidden = !n; $('means').hidden = !n; if (n) mean(); if (found) $('frames').querySelector('details').open = false; // the readings say more than the bytes
   if (sound) { // a receiver's sound has no Doppler left to name it by
     const name = frames.map(f => f.from || f.text.slice(0, 30)).find(Boolean);
-    if (real) say('This is CAPE-3', 'A CubeSat from the University of Louisiana at Lafayette. The recording is the sound of an FM receiver, and nothing else was given.');
+    if (real) say(...real.words);
     else if (!n) say('Nothing to read in this one', 'The file is the sound of a receiver, and no data frames were found in it. To tell the satellite by its drift, record I and Q.');
     else say(name ? `It says ${name}` : 'This holds data', 'The file is the sound of a receiver. That is enough to read the data, but not to tell the satellite by its drift. For that, record I and Q.');
   }
@@ -46,12 +47,49 @@ $('save').addEventListener('click', async () => {
   const { kiss } = await import('./src/frames.js'), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([kiss(frames)])); a.download = `${file.name.replace(/\.[^.]*$/, '')}.kss`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
-$('real').addEventListener('click', async () => {
+// ---- what the bytes mean, from the struct in the flight code
+let kept = store.get('struct') || '', found = null;
+$('header').value = kept;
+function mean() {
+  const header = $('header').value; found = null; $('readings').replaceChildren(); $('csv').hidden = true;
+  if (!header.trim()) { $('meansNote').textContent = 'Paste the C struct your satellite sends and each field gets its name, value and unit.'; return; }
+  try { found = readFields(header, frames, { order: $('order').value || null, target: $('target').value, skip: $('skip').value === '' ? null : Math.max(0, Math.floor(+$('skip').value)) }); } catch (e) {
+    if (e.name !== 'LayoutError') throw e;
+    $('meansNote').textContent = e.message; return;
+  }
+  const few = found.rows.length;
+  $('meansNote').textContent = [`Read from ${few} of ${frames.length} ${frames.length === 1 ? 'frame' : 'frames'}, with the ${found.order === 'big' ? 'highest' : 'lowest'} byte first${found.sure ? '' : ', which is a guess here'}.`, found.note,
+    found.rows.some(r => r.left) && `${found.rows.at(-1).left} bytes after the struct are not described by it.`].filter(Boolean).join(' ');
+  $('readings').replaceChildren(...[...new Set(found.rows.map(r => r.struct))].map(table)); $('csv').hidden = false;
+}
+function table(name) {
+  const rows = found.rows.filter(r => r.struct === name), many = rows.length > 1, t = document.createElement('table'), body = document.createElement('tbody'), head = document.createElement('thead'), top = document.createElement('tr');
+  t.append(make('caption', many ? `${name}, ${rows.length} times` : name));
+  for (const h of many ? ['Field', 'Last', 'Lowest to highest'] : ['Field', 'Value']) { const th = make('th', h); th.scope = 'col'; top.append(th); }
+  const fields = new Map();
+  for (const r of rows) for (const f of r.fields) { if (!fields.has(f.name)) fields.set(f.name, []); fields.get(f.name).push(f); }
+  for (const [field, all] of fields) {
+    const tr = document.createElement('tr'), th = make('th', field); th.scope = 'row'; tr.append(th, make('td', text(all.at(-1))));
+    if (many) { const n = all.filter(f => typeof f.value === 'number' && !f.label).sort((a, b) => a.value - b.value); tr.append(make('td', n.length && n[0].value !== n.at(-1).value ? `${text(n[0])} to ${text(n.at(-1))}` : '')); }
+    body.append(tr);
+  }
+  head.append(top); t.append(head, body); return t;
+}
+$('header').addEventListener('input', () => { kept = $('header').value; store.set('struct', kept); mean(); });
+for (const id of ['order', 'target', 'skip']) $(id).addEventListener('input', mean);
+$('headerFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { kept = $('header').value = await f.text(); store.set('struct', kept); mean(); } e.target.value = ''; });
+$('csv').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([fieldsCsv(found)], { type: 'text/csv' })); a.download = `${file.name.replace(/\.[^.]*$/, '')}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+
+// ---- real recordings to try
+const get = async path => { const r = await fetch(path); if (!r.ok) throw new Error(path); return r; };
+async function sample(name, words, struct) {
   try {
-    const r = await fetch('samples/cape3.wav'); if (!r.ok) throw new Error();
-    const blob = await r.blob(); take(new File([blob], 'cape3.wav'), true);
+    const [wav, header] = await Promise.all([get(`samples/${name}.wav`).then(r => r.blob()), struct ? get(`samples/${name}.h`).then(r => r.text()) : null]);
+    take(new File([wav], `${name}.wav`), { words, header });
   } catch { say('The recording did not load', 'Try again in a moment.'); }
-});
+}
+$('gomx').addEventListener('click', () => sample('gomx3', ['This is GOMX-3', 'A CubeSat by GomSpace that listened to aircraft from orbit. This is one beacon from 8 May 2016, with its battery, its temperatures and the last aircraft it heard.'], true));
+$('real').addEventListener('click', () => sample('cape3', ['This is CAPE-3', 'A CubeSat from the University of Louisiana at Lafayette. The recording is the sound of an FM receiver, and nothing else was given.']));
 
 // ---- naming the satellite
 const say = (title, text) => { $('headline').textContent = title; $('sub').textContent = text; };
@@ -89,7 +127,7 @@ function ask(need) {
   say(need.length > 1 ? 'A few things are missing' : 'One thing is missing', `The file does not say ${list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0]}. Fill that in and it can go on.`);
   document.querySelector('[data-need]:not([hidden]) input').focus();
 }
-const take = async (f, known = false) => { if (!f) return; file = f; example = false; real = known; stop(); $('missing').hidden = true; for (const id of ['start', 'mhz', 'rate']) $(id).value = ''; read(); sound = await onlySound(f); if (f === file) sound ? say('Listening', 'This is the sound of a receiver, so it goes straight to the data.') : run(); };
+const take = async (f, known = false) => { if (!f) return; file = f; example = false; real = known; $('header').value = known ? known.header || '' : kept; for (const id of ['order', 'skip']) $(id).value = ''; stop(); $('missing').hidden = true; for (const id of ['start', 'mhz', 'rate']) $(id).value = ''; read(); sound = await onlySound(f); if (f === file) sound ? say('Listening', 'This is the sound of a receiver, so it goes straight to the data.') : run(); };
 $('file').addEventListener('change', e => { take(e.target.files[0]); e.target.value = ''; });
 $('example').addEventListener('click', () => { example = true; file = null; real = sound = false; stop(); $('sent').hidden = true; $('missing').hidden = true; run(); });
 $('setup').addEventListener('submit', e => { e.preventDefault(); if (file) { if ($('rate').value) read(); run(); } });
