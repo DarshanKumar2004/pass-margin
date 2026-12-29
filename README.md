@@ -72,6 +72,30 @@ It follows gcc's layout: padding, `packed`, `#pragma pack`, bit fields, unions, 
 
 On 92 real recordings in a [public collection](https://github.com/daniestevez/satellite-recordings), it read 198 frames from 44, among them CAPE-3 (`samples/cape3.wav`). Most of the others use formats it does not know. In 95 minutes of noise it found none. Its reading of I and Q was tested by putting those real signals back on a carrier with Doppler and noise. It gives you the bytes: what each one means is up to the satellite's own telemetry format.
 
+## Find faults in the readings
+
+`watch.html` takes the readings of many passes, saved as CSV, and says what went wrong and when. There are no limits to set. It learns how the readings move together and names the one that stopped fitting, often while it is still inside its limits.
+
+```js
+import { watch, say } from './src/index.js';
+const { findings } = watch(csvText);  // any CSV with a time column
+for (const f of findings) console.log(new Date(f.since * 1000), f.field, say(f), f.ongoing);
+```
+
+The first 20 passes teach it. After that each pass is judged by the ones before it. It also reports a value that stopped moving, a counter that went back, and a mode never seen before.
+
+How good it is:
+
+| Test | Result |
+| --- | --- |
+| 100 made-up CubeSats without faults, 60 days each | A false alarm about once in 86 days for each |
+| 480 faults in made-up CubeSats: offset, stuck, drift, noise | 449 found, and the right reading named first in 424. Drift took a median of 4 passes, the others 0 to 2 |
+| 529 pieces of real data labelled by ESA's operators, learning from good pieces only | 87% of the odd ones found, 2.4% false alarms, area under the ROC curve 0.984 |
+| The same satellite in time order, with nobody saying what is good | 24% found, 8.6% false alarms |
+| A Mars rover's data without faults | About one pass in six stood out, because a rover does new things every day |
+
+So if you know a time when the satellite was well, pass `{ healthy: seconds }`. The real data is [OPSSAT-AD](https://doi.org/10.5281/zenodo.15108715) by Ruszczak, Kotowski, Evans and Nalepa (CC BY 4.0), using their split into training and test pieces. The settings were partly chosen on it, so expect a little less on your own satellite. Nearest neighbours and hyperdimensional computing were tried on it too, and did worse (0.92 and 0.89).
+
 ## Correct an orbit from your recordings
 
 In the first days after a launch, published orbits can be minutes wrong. `refine.html` takes recordings of your satellite and moves its orbit until the Doppler shift fits all of them, then gives you corrected two-line elements and the next pass times.
@@ -84,11 +108,11 @@ if (fixed.ok) { toTle(fixed.orbit); fixed.late(Date.now()); fixed.unsure(Date.no
 
 ## From one page to the next
 
-The three pages work as one. A recording you name goes on to the orbit page with one click, and a satellite or a corrected orbit goes on to the pass page with its frequency and your place filled in. It all stays in your browser.
+The pages work as one. A recording you name goes on to the orbit page with one click, and a satellite or a corrected orbit goes on to the pass page with its frequency and your place filled in. It all stays in your browser.
 
 ## Run a ground station
 
-The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, reads the frames in it, corrects the orbit from what it heard and uses that on the next pass.
+The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, reads the frames in it, checks the readings for faults, corrects the orbit from what it heard and uses that on the next pass.
 
 ## Use the JavaScript library
 

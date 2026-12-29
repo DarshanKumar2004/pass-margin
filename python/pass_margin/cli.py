@@ -132,6 +132,52 @@ def study(p, recorder):
             return
         tell(found)
         print(f"Added to {path}")
+        try:
+            health(loop.check(p.signal.norad), newest=True)
+        except (ValueError, OSError) as error:
+            print(f"Not checked: {error}", file=sys.stderr)
+
+
+def health(report, newest=False):
+    """What stands out in the readings."""
+    from .watch import LEAST
+    if report.passes <= LEAST:
+        print(f"{report.passes} pass{'' if report.passes == 1 else 'es'} of readings so far. Checking them for faults starts after {LEAST}.")
+        return
+    found = report.now if newest else report.findings
+    if not found:
+        print("Nothing stands out in this pass." if newest else f"Nothing stands out in {report.judged} passes.")
+    elif newest:
+        print("This stands out:")
+    for f in found:
+        print(f"  {f}")
+
+
+def check(args):
+    try:
+        from .watch import watch
+    except ImportError:
+        raise ValueError("Checking readings needs numpy: pip install numpy") from None
+    healthy = None
+    if args.healthy:
+        t = datetime.fromisoformat(args.healthy.replace("Z", "+00:00"))
+        healthy = (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp()
+    path = Path(args.readings)
+    if args.readings.isdigit() and not path.exists():
+        path = loop.home() / "readings" / f"{args.readings}.csv"
+        if not path.exists():
+            raise ValueError(f"No readings are kept for {args.readings} yet. Save its struct with: pass-margin layout {args.readings} HEADER")
+    report = watch(path.read_text(encoding="utf-8"), healthy=healthy)
+    if args.json:
+        import json
+        from dataclasses import asdict
+        print(json.dumps({"passes": report.passes, "judged": report.judged, "ignored": report.ignored, "findings": [asdict(f) for f in report.findings]}, indent=1))
+    else:
+        print(f"{report.passes} passes, {report.fields} readings.")
+        health(report)
+        if report.ignored:
+            print("Not judged: " + ", ".join(report.ignored))
+    return 0
 
 
 def line(f):
@@ -230,6 +276,10 @@ def main(argv=None):
         c.add_argument("--skip", type=int, metavar="BYTES", help="bytes before the struct, if they are worked out wrong")
         c.add_argument("--struct-name", metavar="NAME", help="use only this struct from the header")
         c.add_argument("--target", choices=tuple(TARGETS), default="arm", help="the chip the code runs on (arm)")
+    w = commands.add_parser("check", help="find faults in the readings of many passes, with no limits to set")
+    w.add_argument("readings", help="a catalog number, or a CSV with a time column and your readings")
+    w.add_argument("--healthy", metavar="UTC", help="the satellite was well until then, so learn only from before it")
+    w.add_argument("--json", action="store_true", help="print it for other software")
     r = commands.add_parser("refine", help="correct a satellite's orbit from recordings of its passes, and print it")
     r.add_argument("orbit", help="a catalog number, or a file with the orbit you have now")
     r.add_argument("files", nargs="+", help="recordings of the same satellite; two passes hours apart do far better than one")
@@ -254,6 +304,8 @@ def main(argv=None):
             return layout(args)
         if args.command == "read":
             return read_it(args)
+        if args.command == "check":
+            return check(args)
         station = Station.here()
         if args.command == "identify":
             return name_it(args, station)
