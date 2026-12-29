@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot the fault: find what is wrong in a satellite's readings</title>
+<meta name="description" content="Drop in the readings your satellite sent over many passes. This finds the sensor that went wrong, with no limits to set.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 17h8l4-10 5 18 4-8h7' fill='none' stroke='%23b84a0c' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="identify.css">
+<link rel="stylesheet" href="watch.css">
+</head>
+<body>
+<header class="top">
+  <p class="brand">Spot the fault</p>
+  <nav aria-label="Tools"><a href="./">Next passes</a> <a href="identify.html">Read a recording</a> <a href="refine.html">Fix an orbit</a> <a href="watch.html" aria-current="page">Spot a fault</a> <a href="https://github.com/DarshanKumar2004/pass-margin">GitHub</a></nav>
+</header>
+<main>
+  <form id="setup" autocomplete="off">
+    <fieldset>
+      <legend>Readings of one satellite</legend>
+      <label id="drop" for="file"><strong>Drop readings here</strong><span>or choose files. CSV with a time column, one column for each reading, from at least 21 passes. They stay on your computer.</span></label>
+      <input id="file" type="file" class="sr" multiple accept=".csv,.tsv,.txt">
+      <ul id="files" class="picks"></ul>
+      <button type="button" id="example" class="quiet">Try a made-up satellite</button>
+    </fieldset>
+    <fieldset>
+      <legend>Was it well at first?</legend>
+      <label>It was well until, if you know<input id="healthy" type="date"></label>
+      <p class="note">Then everything after that day is judged by the days before it. Leave it empty and it works out for itself what is normal.</p>
+    </fieldset>
+  </form>
+
+  <div class="results">
+    <section class="answer">
+      <h1 id="headline" aria-live="polite">Which sensor is lying?</h1>
+      <p id="sub">Limits only catch what someone thought of. This learns how your satellite's readings move together, then names the one that stopped fitting, often while it is still inside its limits.</p>
+    </section>
+    <section id="found" hidden>
+      <h2>What stands out</h2>
+      <ol id="list"></ol>
+    </section>
+    <section id="graphs" hidden>
+      <h2>Every reading, pass by pass</h2>
+      <p class="note" id="key">The line is the middle of each pass and the band its lowest to highest. Shaded passes stand out.</p>
+      <div id="charts"></div>
+    </section>
+    <details>
+      <summary>How it works, and when it fails</summary>
+      <ul>
+        <li>It works out each reading from the others. A battery that is warm because the whole satellite is warm fits. A battery that is warm alone does not, so it gets named.</li>
+        <li>Each pass is judged only by the passes before it, and the first 20 teach it. A reading that is wrong from the first day looks normal.</li>
+        <li>It also says when a value stops moving, when a counter goes back as after a restart, and when a mode appears that was never seen before. Where a pass has 12 samples or more, it checks how each reading moves within the pass.</li>
+        <li>After 20 odd passes in a row it takes the new way as normal, because satellites change for good reasons too.</li>
+        <li>On 100 made-up CubeSats it raised a false alarm about once in 86 days for each. It found 449 of 480 faults, and named the right sensor first in 424.</li>
+        <li>On real, labelled pieces of data from ESA's OPS-SAT it found 87% of the odd ones, with a false alarm on 2.4% of the good ones, when it could learn from pieces known to be good. When nobody told it which were good, it found only 24% of them, because the faults had been there from the start. If you know a time when all was well, say so on this page.</li>
+        <li>A vehicle that does something new every day sets it off often. On data from a Mars rover, about one pass in six stood out with nothing wrong.</li>
+      </ul>
+      <p>Built with Claude, Anthropic's AI model. Tested on <a href="https://doi.org/10.5281/zenodo.15108715">OPSSAT-AD</a> by Ruszczak, Kotowski, Evans and Nalepa (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python#find-faults-in-the-readings">The same thing as a command and a Python library</a>, which checks every pass by itself.</p>
+    </details>
+  </div>
+</main>
+<div id="tip" hidden></div>
+<script type="module" src="watch.js"></script>
+</body>
+</html>

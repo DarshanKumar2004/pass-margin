@@ -198,6 +198,12 @@ def readings(norad, frames):
     return found, path
 
 
+def check(norad, healthy=None):
+    """Judges all the readings kept for a satellite, each pass against the ones before it. Returns a watch.Report."""
+    from .watch import watch
+    return watch((home() / "readings" / f"{int(norad)}.csv").read_text(encoding="utf-8"), healthy=healthy)
+
+
 class Recorder:
     """Runs a recording program for the length of a pass and a little more.
 

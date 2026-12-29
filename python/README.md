@@ -73,6 +73,32 @@ for f in found.rows[-1].fields:
 
 This part needs nothing but the standard library. Try it with `samples/gomx3.wav` and `samples/gomx3.h`.
 
+## Find faults in the readings
+
+Once a satellite has a `layout`, `track --record` also checks each pass against the passes before it, and says what stands out:
+
+```
+This stands out:
+  2025-08-13 18:09  panel_temp[2] has stood still at -1.5, for 4 passes, still
+```
+
+There are no limits to set. The first 20 passes teach it what is normal. To look back over everything, or at a CSV from other software (a time column, and a column for each reading):
+
+```sh
+pass-margin check 43017                              # the readings kept for a satellite
+pass-margin check readings.csv --healthy 2026-11-01   # it was well until then, so learn only from that
+pass-margin check readings.csv --json                 # for other software
+```
+
+```python
+from pass_margin import check, watch
+for f in check(43017).now:             # what is wrong in the newest pass
+    print(f.field, f.kind, f.text)
+watch(open("readings.csv").read()).findings
+```
+
+It needs numpy. After 20 odd passes in a row it takes the new way as normal, unless you gave `--healthy`. How often it is right and wrong is in the [main README](../README.md#find-faults-in-the-readings). Try it with `samples/health.csv`, which is made up.
+
 ## Name the satellite in a recording
 
 After a launch, or when an unknown signal turns up, this says which satellite a recording holds:

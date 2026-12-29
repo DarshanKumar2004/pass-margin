@@ -1,0 +1,13 @@
+#list { list-style: none; padding: 0; max-width: 760px; }
+#list button { font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--line); width: 100%; min-height: 48px; padding: 10px 4px; text-align: left; cursor: pointer; display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 2px 16px; }
+#list button:hover { background: var(--panel); }
+#list time { color: var(--muted); font-variant-numeric: tabular-nums; } #list strong { font-weight: 600; overflow-wrap: anywhere; }
+#list .now button { box-shadow: inset 3px 0 var(--heard); padding-left: 12px; }
+#charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 26px 28px; margin-top: 18px; }
+#charts figure { scroll-margin-top: 16px; } #charts figure:target, #charts figure.picked { outline: 2px solid var(--heard); outline-offset: 8px; border-radius: 2px; }
+#charts figcaption { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; } #charts figcaption span { color: var(--muted); font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#charts svg { height: 84px; touch-action: pan-y; }
+#charts svg path, #charts svg line { vector-effect: non-scaling-stroke; }
+#charts .range { fill: var(--lost-soft); } #charts .mid { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; } #charts .odd { fill: var(--heard-soft); } #charts .mark { stroke: var(--heard); stroke-width: 2; }
+#charts .days { display: flex; justify-content: space-between; font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 4px; }
+@media (max-width: 560px) { #list button { grid-template-columns: 1fr; } }
