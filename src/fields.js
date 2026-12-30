@@ -8,7 +8,7 @@ for (const u of ['u', '']) for (const n of [8, 64]) for (const w of ['least', 'f
 export const TARGETS = { arm: [4, 4, 8, 8, true], esp32: [4, 4, 8, 8, false], msp430: [2, 4, 8, 2, false], avr: [2, 4, 4, 1, false] };
 const WORDS = new Set(['char', 'short', 'int', 'long', 'signed', 'unsigned', 'double']);
 const IGNORE = new Set(['const', 'volatile', 'extern', 'static', 'register', 'inline', '__extension__', 'alignas', '_Alignas']);
-const HIDDEN = /^_*(pad|padding|reserved|rsvd|unused|spare|dummy)_*\d*$/i, TIME = /(^|_)(unix|epoch|time|timestamp|utc|clock|date)(_|$)/i;
+export const HIDDEN = /^_*(pad|padding|reserved|rsvd|unused|spare|dummy)_*\d*$/i, TIME = /(^|_)(unix|epoch|time|timestamp|utc|clock|date)(_|$)/i;
 const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 const fail = text => { throw Object.assign(new Error(text), { name: 'LayoutError' }); };
 

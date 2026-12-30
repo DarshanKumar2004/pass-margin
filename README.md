@@ -110,6 +110,32 @@ if (fixed.ok) { toTle(fixed.orbit); fixed.late(Date.now()); fixed.unsure(Date.no
 
 The pages work as one. A recording you name goes on to the orbit page with one click, and a satellite or a corrected orbit goes on to the pass page with its frequency and your place filled in. It all stays in your browser.
 
+## Find faults on the satellite itself
+
+A CubeSat talks to the ground for minutes a day. [`onboard/watch.h`](onboard/watch.h) does the same check between passes: one C99 header, no heap, nothing to set. The struct in your flight code fills it in, on [the page](https://darshankumar2004.github.io/WebPortfolioV2/pass-margin/watch.html) or with a command:
+
+```sh
+pass-margin onboard beacon.h      # writes beacon_watch.h and watch.h
+```
+```c
+static watch_t watch;             // zeros, or memory that outlives a reset
+watch_event_t e;
+if (beacon_watch(&watch, &beacon, &e))    // once a minute
+    beacon.fault = e.field + 1;           // the reading that is wrong
+```
+
+It learns for `WATCH_LEARN` steps (a week at one a minute) and sets its own limits for as long again. Then it names the reading that stopped fitting, stopped moving or left what it always was. It keeps two copies of what it learned, each with a checksum, and repairs one from the other when a bit flips.
+
+| For 12 readings | |
+|---|---|
+| Memory | 3.9 KB, or half with `WATCH_COPIES` 1 |
+| Code | Cortex-M4 3.2 KB, Cortex-M0+ 3.4, RISC-V 3.8, MSP430 4.9, AVR 7.3 |
+| 60 made-up satellites, 2,880 faults | 2,614 found, the right sensor named first in 2,387 |
+| False alarms on them | about one in 71 days each |
+| Median time to find | half an hour for a shift or a stuck sensor, about two days for a slow drift |
+
+On 14 years of real readings from ESA's [Mission 1](https://doi.org/10.5281/zenodo.12528696), in five groups of sensors, it found 276 of 330 faults added to them, and raised 119 alarms on the data as it was, 45 of them where ESA had marked nothing. Some settings were chosen with this data in view. It has been compiled for these chips but not yet run on one, or in space. A fault that was there while it learned looks normal to it.
+
 ## Run a ground station
 
 The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, reads the frames in it, checks the readings for faults, corrects the orbit from what it heard and uses that on the next pass.
