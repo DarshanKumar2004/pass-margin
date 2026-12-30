@@ -31,6 +31,14 @@
       <label>It was well until, if you know<input id="healthy" type="date"></label>
       <p class="note">Then everything after that day is judged by the days before it. Leave it empty and it works out for itself what is normal.</p>
     </fieldset>
+    <fieldset>
+      <legend>Watch on the satellite itself</legend>
+      <label for="header">The struct your satellite sends, from its flight code</label>
+      <textarea id="header" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="typedef struct __attribute__((packed)) {&#10;    uint16_t battery_voltage;  // mV&#10;    int16_t  temp[2];          // 0.1 degC&#10;} beacon_t;"></textarea>
+      <div class="acts"><label class="quiet" id="headerPick" for="headerFile">Open a header file</label><input id="headerFile" type="file" accept=".h,.hpp,.c,.txt" class="sr"></div>
+      <p class="note" id="codeNote" aria-live="polite">Get C code that finds the wrong sensor between passes, when nobody is listening.</p>
+      <div class="acts" id="code" hidden><button type="button" id="codeFile" class="quiet"></button><a class="quiet" href="onboard/watch.h" download="watch.h">Save watch.h</a></div>
+    </fieldset>
   </form>
 
   <div class="results">
@@ -58,7 +66,15 @@
         <li>On real, labelled pieces of data from ESA's OPS-SAT it found 87% of the odd ones, with a false alarm on 2.4% of the good ones, when it could learn from pieces known to be good. When nobody told it which were good, it found only 24% of them, because the faults had been there from the start. If you know a time when all was well, say so on this page.</li>
         <li>A vehicle that does something new every day sets it off often. On data from a Mars rover, about one pass in six stood out with nothing wrong.</li>
       </ul>
-      <p>Built with Claude, Anthropic's AI model. Tested on <a href="https://doi.org/10.5281/zenodo.15108715">OPSSAT-AD</a> by Ruszczak, Kotowski, Evans and Nalepa (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python#find-faults-in-the-readings">The same thing as a command and a Python library</a>, which checks every pass by itself.</p>
+      <h3>On the satellite itself</h3>
+      <ul>
+        <li>The C code does the same between passes. Call it at a steady pace, such as once a minute. It learns for about a week, sets its own limits for another, then names the wrong reading, which you can put in your beacon.</li>
+        <li>For 12 readings it takes 3.9 KB of memory and about 3.2 KB of code on a Cortex-M4. It keeps two copies of what it learned and repairs one from the other when radiation flips a bit.</li>
+        <li>On 60 made-up satellites it found 2,614 of 2,880 faults and named the right sensor first in 2,387, with a false alarm about once in 71 days for each. Slow drifts took it about two days to find. It misses about a quarter of the sensors that only got noisy.</li>
+        <li>On 14 years of <a href="https://doi.org/10.5281/zenodo.12528696">real readings from an ESA mission</a> it ran on five groups of sensors. It found all 110 stuck sensors, 92 of 110 noisy ones and 74 of 110 shifted ones that we added. It raised 119 alarms on the data as it was, 45 of them where ESA had marked nothing.</li>
+        <li>It has run on a computer and been compiled for small chips. It has not run on a flight computer or in space yet, so try it on your engineering model first.</li>
+      </ul>
+      <p>Built with Claude, Anthropic's AI model. Tested on <a href="https://doi.org/10.5281/zenodo.15108715">OPSSAT-AD</a> by Ruszczak, Kotowski, Evans and Nalepa (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and the ESA Anomaly Dataset by Kotowski and others. <a href="https://github.com/DarshanKumar2004/pass-margin/tree/main/python#find-faults-in-the-readings">The same thing as a command and a Python library</a>, which checks every pass by itself.</p>
     </details>
   </div>
 </main>

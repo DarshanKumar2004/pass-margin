@@ -2,6 +2,7 @@
 from .hamlib import HamlibError, Radio, Rotator, track
 from .fields import read_fields, structs
 from .loop import Recorder, add, check, corrected, describe, learn, readings, use
+from .onboard import onboard
 from .orbit import Orbit, orbits
 from .passes import Pass, Sample, Signal, known, passes, signal, signals, upcoming
 from .station import Station, gps
@@ -17,4 +18,4 @@ def __getattr__(name):  # these need numpy, which the rest does not
 
 
 __all__ = ["HamlibError", "Orbit", "Pass", "Radio", "Recorder", "Rotator", "Sample", "Signal", "Station",
-           "add", "check", "corrected", "describe", "gps", "identify", "kiss", "known", "learn", "open_recording", "orbits", "passes", "read_fields", "read_frames", "readings", "refine", "signal", "signals", "structs", "track", "upcoming", "use", "watch"]
+           "add", "check", "corrected", "describe", "gps", "identify", "kiss", "known", "learn", "onboard", "open_recording", "orbits", "passes", "read_fields", "read_frames", "readings", "refine", "signal", "signals", "structs", "track", "upcoming", "use", "watch"]

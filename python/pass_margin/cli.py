@@ -198,6 +198,24 @@ def tell(found):
     print(f"Read with the {'highest' if found.order == 'big' else 'lowest'} byte first" + (". " if found.sure else ", which is a guess here: say --order if it is wrong. ") + found.note)
 
 
+def on_board(args):
+    import shutil
+    from .onboard import HEADER, onboard
+    path = Path(args.header)
+    code = onboard(path.read_text(encoding="utf-8", errors="replace"), path.name, args.struct_name, args.only or (), args.target)
+    folder = Path(args.folder or path.parent)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / code.file).write_text(code.source, encoding="utf-8")
+    shutil.copyfile(HEADER, folder / "watch.h")
+    print(f"Wrote {folder / code.file} and {folder / 'watch.h'}. Call {code.name}_watch() once a minute. It takes {code.memory / 1024:.1f} KB of memory.")
+    print(f"Watches {len(code.fields)}: " + ", ".join(code.fields))
+    for why in dict.fromkeys(code.left_out.values()):
+        print(f"Left out, {why}: " + ", ".join(k for k, v in code.left_out.items() if v == why))
+    if code.memory > 16384 and not args.only:
+        print("For less memory, choose the readings that matter with --only.")
+    return 0
+
+
 def layout(args):
     norad = int(args.satellite) if args.satellite.isdigit() else signal(args.satellite).norad
     loop.describe(norad, Path(args.header).read_text(encoding="utf-8", errors="replace"), order=args.order, skip=args.skip, name=args.struct_name, target=args.target)
@@ -271,6 +289,12 @@ def main(argv=None):
     k = commands.add_parser("layout", help="save the C struct a satellite sends, so each recorded pass gives readings")
     k.add_argument("satellite", help="a catalog number or a name")
     k.add_argument("header", help="the C header from its flight code")
+    o = commands.add_parser("onboard", help="write C code that lets the satellite watch its own readings")
+    o.add_argument("header", help="the C header with the struct it sends")
+    o.add_argument("--only", nargs="+", metavar="NAME", help="the readings to watch, such as battery_voltage temp")
+    o.add_argument("--struct-name", metavar="NAME", help="use this struct from the header")
+    o.add_argument("--target", choices=tuple(TARGETS), default="arm", help="the chip the code runs on (arm)")
+    o.add_argument("--folder", help="where to write it (beside the header)")
     for c in (d, k):
         c.add_argument("--order", choices=("little", "big"), help="which byte comes first, if it is worked out wrong")
         c.add_argument("--skip", type=int, metavar="BYTES", help="bytes before the struct, if they are worked out wrong")
@@ -300,6 +324,8 @@ def main(argv=None):
             s = loop.add(Path(args.orbit).read_text(), args.mhz, args.mode, args.baud, args.watts, args.name)
             print(f"Saved {s.name}, {s.norad}, on {s.mhz:.4f} MHz. It is now in: pass-margin next")
             return 0
+        if args.command == "onboard":
+            return on_board(args)
         if args.command == "layout":
             return layout(args)
         if args.command == "read":

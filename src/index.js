@@ -7,6 +7,7 @@ export { refine } from './refine.js';
 export { readFrames, kiss } from './frames.js';
 export { readFields, structs, values, show, fieldsCsv } from './fields.js';
 export { watch, say, table as readTable } from './watch.js';
+export { onboard } from './onboard.js';
 export { openRecording, fromName } from './recording.js';
 export { passEvent } from './calendar.js';
 export { readOrbit, readOrbits, toTle, movedOrbit, plannedOrbit, look, findPasses } from './passes.js';

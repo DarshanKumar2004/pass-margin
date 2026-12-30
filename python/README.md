@@ -99,6 +99,15 @@ watch(open("readings.csv").read()).findings
 
 It needs numpy. After 20 odd passes in a row it takes the new way as normal, unless you gave `--healthy`. How often it is right and wrong is in the [main README](../README.md#find-faults-in-the-readings). Try it with `samples/health.csv`, which is made up.
 
+To find faults between passes, put the check on the satellite. This writes C code for the struct in your flight code, about 5 KB of memory for 15 readings:
+
+```sh
+pass-margin onboard beacon.h                                   # beacon_watch.h and watch.h, for your flight code
+pass-margin onboard beacon.h --only battery_voltage temp       # only these readings
+```
+
+How to call it, and how often it is right, is [here](../README.md#find-faults-on-the-satellite-itself).
+
 ## Name the satellite in a recording
 
 After a launch, or when an unknown signal turns up, this says which satellite a recording holds:

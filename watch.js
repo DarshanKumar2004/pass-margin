@@ -1,5 +1,6 @@
 import { receive } from './handoff.js';
 import { LEAST, say as tell, table, watch } from './src/watch.js';
+import { onboard } from './src/onboard.js';
 
 const $ = id => document.getElementById(id), make = (tag, text, name) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (name) e.className = name; return e; };
 const say = (title, text) => { $('headline').textContent = title; $('sub').textContent = text; };
@@ -90,4 +91,26 @@ function chart(name, r) {
   svg.addEventListener('pointerleave', () => { $('tip').hidden = true; });
   fig.append(cap, svg, days); return fig;
 }
+
+// ---- the same on board, from the struct in the flight code. It is the one kept by the page that reads recordings.
+const saved = { get() { try { return JSON.parse(localStorage.getItem('struct')) || ''; } catch { return ''; } }, set(v) { try { localStorage.setItem('struct', JSON.stringify(v)); } catch { /* full, or a private window */ } } };
+const idle = $('codeNote').textContent; let code = null, from = '';
+function write() {
+  const text = $('header').value; code = null;
+  if (!text.trim()) $('codeNote').textContent = idle;
+  else {
+    try {
+      code = onboard(text, { include: from });
+      const left = [...code.leftOut.keys()];
+      $('codeNote').textContent = `Watches ${code.fields.length} readings in ${code.memory.toLocaleString('en')} bytes of memory.${left.length ? ` Leaves out ${left.length > 5 ? `${left.slice(0, 4).join(', ')} and ${left.length - 4} more` : list(left)}, which are not measurements.` : ''}${code.memory > 16384 ? ' For less memory, delete the lines you can do without from the box above.' : ''} Put both files beside your flight code.`;
+      $('codeFile').textContent = `Save ${code.file}`;
+    } catch (e) { $('codeNote').textContent = `${e.message}.`; }
+  }
+  $('code').hidden = !code;
+}
+$('header').value = saved.get(); write();
+$('header').addEventListener('input', () => { if (!$('header').value.trim()) from = ''; saved.set($('header').value); write(); });
+$('headerFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { from = f.name; $('header').value = await f.text(); saved.set($('header').value); write(); } e.target.value = ''; });
+$('codeFile').addEventListener('click', () => { const a = make('a'); a.href = URL.createObjectURL(new Blob([code.source], { type: 'text/x-c' })); a.download = code.file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+
 receive('watch.html').then(what => { if (what?.file) take([what.file]); });
