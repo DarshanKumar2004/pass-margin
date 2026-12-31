@@ -198,10 +198,28 @@ def tell(found):
     print(f"Read with the {'highest' if found.order == 'big' else 'lowest'} byte first" + (". " if found.sure else ", which is a guess here: say --order if it is wrong. ") + found.note)
 
 
+def reasons(left_out):
+    for why in dict.fromkeys(left_out.values()):
+        print(f"Left out, {why}: " + ", ".join(k for k, v in left_out.items() if v == why))
+
+
 def on_board(args):
     import shutil
     from .onboard import HEADER, onboard
-    path = Path(args.header)
+    if args.cfs:
+        from .cfs import add_packet, from_build
+        folder = Path(args.folder or ".")
+        packet = add_packet(folder, from_build(args.build, args.cfs) if args.build else {Path(h).name: Path(h).read_text(encoding="utf-8", errors="replace") for h in args.header}, args.cfs, args.struct_name, args.only or ())
+        print(f"{folder / 'fault_watch'} watches {len(packet.fields)} readings of {packet.name}, {packet.rows} in all, in {packet.memory / 1024:.1f} KB of memory.")
+        print(f"Added {len(packet.fields)}: " + ", ".join(packet.fields))
+        reasons(packet.left_out)
+        if packet.memory > 16384:
+            print("For less memory, choose the readings that matter with --only. What is there for this packet is replaced.")
+        print("Add fault_watch to your app list and startup script, and send FAULT_WATCH_WAKEUP_MID each second. The other steps are in its README.")
+        return 0
+    if len(args.header) != 1:
+        raise ValueError("Give one header, or say which packet it is for with --cfs")
+    path = Path(args.header[0])
     code = onboard(path.read_text(encoding="utf-8", errors="replace"), path.name, args.struct_name, args.only or (), args.target)
     folder = Path(args.folder or path.parent)
     folder.mkdir(parents=True, exist_ok=True)
@@ -209,8 +227,7 @@ def on_board(args):
     shutil.copyfile(HEADER, folder / "watch.h")
     print(f"Wrote {folder / code.file} and {folder / 'watch.h'}. Call {code.name}_watch() once a minute. It takes {code.memory / 1024:.1f} KB of memory.")
     print(f"Watches {len(code.fields)}: " + ", ".join(code.fields))
-    for why in dict.fromkeys(code.left_out.values()):
-        print(f"Left out, {why}: " + ", ".join(k for k, v in code.left_out.items() if v == why))
+    reasons(code.left_out)
     if code.memory > 16384 and not args.only:
         print("For less memory, choose the readings that matter with --only.")
     return 0
@@ -290,7 +307,9 @@ def main(argv=None):
     k.add_argument("satellite", help="a catalog number or a name")
     k.add_argument("header", help="the C header from its flight code")
     o = commands.add_parser("onboard", help="write C code that lets the satellite watch its own readings")
-    o.add_argument("header", help="the C header with the struct it sends")
+    o.add_argument("header", nargs="*", help="the C header with the struct it sends")
+    o.add_argument("--build", metavar="FOLDER", help="with --cfs, where your mission was built, instead of headers")
+    o.add_argument("--cfs", metavar="MID", help="add this telemetry packet, such as EPS_HK_TLM_MID, to an app for NASA's cFS")
     o.add_argument("--only", nargs="+", metavar="NAME", help="the readings to watch, such as battery_voltage temp")
     o.add_argument("--struct-name", metavar="NAME", help="use this struct from the header")
     o.add_argument("--target", choices=tuple(TARGETS), default="arm", help="the chip the code runs on (arm)")

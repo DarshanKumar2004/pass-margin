@@ -69,6 +69,24 @@ class OnBoard(unittest.TestCase):
         with self.assertRaises(ValueError):
             onboard(STRUCT, only=["current"])
 
+    def test_app_for_cfs(self):
+        bird = ROOT / "onboard" / "cfs-trial" / "bird" / "fsw"
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            for mid in ("BIRD_EPS_HK_TLM_MID", "BIRD_TEMP_HK_TLM_MID", "BIRD_EPS_HK_TLM_MID"):   # the third time replaces the first
+                self.assertEqual(main(["onboard", str(bird / "bird_msg.h"), str(bird / "bird_msgids.h"), "--cfs", mid, "--folder", folder]), 0)
+            app = Path(folder) / "fault_watch"
+            table = (app / "fsw" / "tables" / "fault_watch_tbl.c").read_text()
+            rows = [r.strip() for r in table.splitlines() if r.startswith("    FAULT_WATCH_ROW(")]
+            self.assertEqual(len(rows), 9)
+            self.assertEqual(rows[0], 'FAULT_WATCH_ROW(BIRD_TEMP_HK_TLM_MID, BIRD_TempHkTlm_t, Payload.Board, INT, "BIRD_TEMP.Board"),')
+            self.assertIn('Payload.Bus3V3, FLOAT, "BIRD_EPS.Bus3V3"', rows[-1])
+            self.assertNotIn("CommandCounter", table)
+            self.assertNotIn("FAULT_WATCH_EMPTY", table)
+            self.assertEqual(table.count('#include "bird_msg.h"'), 1)
+            self.assertIn("FAULT_WATCH_MAX_READINGS 9 ", (app / "fsw" / "inc" / "fault_watch_cfg.h").read_text())
+            self.assertIn("set(PACKET_APPS bird)", (app / "CMakeLists.txt").read_text())
+            self.assertEqual((app / "fsw" / "src" / "watch.h").read_bytes(), HEADER.read_bytes())
+
     @unittest.skipUnless(shutil.which("gcc"), "needs gcc")
     def test_runs_and_finds_the_sensor(self):
         with tempfile.TemporaryDirectory() as folder:

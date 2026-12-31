@@ -18,6 +18,7 @@ from typing import Optional
 # name: (kind, bytes)
 _FIXED = {f"{u}int{n}_t": ("u" if u else "i", n // 8) for u in ("u", "") for n in (8, 16, 32, 64)}
 _FIXED.update({f"{u}int_{w}{n}_t": ("u" if u else "i", n // 8) for u in ("u", "") for w in ("least", "fast") for n in (8, 64)})
+_FIXED.update({f"{u}int{n}": ("u" if u else "i", n // 8) for u in ("u", "") for n in (8, 16, 32, 64)})   # as in NASA's cFS
 _FIXED.update({"u8": ("u", 1), "u16": ("u", 2), "u32": ("u", 4), "u64": ("u", 8), "s8": ("i", 1), "s16": ("i", 2), "s32": ("i", 4), "s64": ("i", 8),
                "bool": ("b", 1), "_Bool": ("b", 1), "float": ("f", 4), "float32_t": ("f", 4), "float64_t": ("f", 8), "byte": ("u", 1)})
 # What the chip decides: bytes in int, long and double, the widest alignment, and if an enum takes as few bytes as it can
@@ -138,7 +139,7 @@ def _number(text):
 
 
 class _Header:
-    def __init__(self, text, target, packed, other_enums):
+    def __init__(self, text, target, packed, other_enums, lenient=False):
         if target not in TARGETS:
             raise LayoutError(f"Target {target} is not one of {', '.join(TARGETS)}")
         self.int, self.long, self.double, self.most, short = TARGETS[target]
@@ -147,8 +148,17 @@ class _Header:
         self.found, self.used, self.pack, self.stack, self.force = [], set(), 0, [], packed
         self.all = self._directives(text)
         self.i = 0
+        self.left_out = []                                   # why, for what could not be read, if lenient
         while self.i < len(self.all):
-            self._top()
+            at = self.i
+            try:
+                self._top()
+            except LayoutError as e:
+                if not lenient:
+                    raise
+                self.left_out.append(str(e))
+                self.i = at
+                self._skip()
 
     # -- the preprocessor, as far as a header needs it
     def _directives(self, text):

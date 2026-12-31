@@ -1,0 +1,5 @@
+project(CFE_BIRD C)
+add_cfe_app(bird fsw/bird.c)
+target_include_directories(bird PUBLIC fsw)
+add_cfe_app_dependency(bird fault_watch)
+target_link_libraries(bird m)

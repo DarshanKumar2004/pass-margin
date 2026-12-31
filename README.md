@@ -136,6 +136,16 @@ It learns for `WATCH_LEARN` steps (a week at one a minute) and sets its own limi
 
 On 14 years of real readings from ESA's [Mission 1](https://doi.org/10.5281/zenodo.12528696), in five groups of sensors, it found 276 of 330 faults added to them, and raised 119 alarms on the data as it was, 45 of them where ESA had marked nothing. Some settings were chosen with this data in view. It has been compiled for these chips but not yet run on one, or in space. A fault that was there while it learned looks normal to it.
 
+### In NASA's core Flight System
+
+[Fault Watch](python/pass_margin/cfs/fault_watch/) is the same check as a cFS app. It listens to telemetry packets already on the software bus and sends an event that names the broken sensor. One command makes the app and fills in its table from your mission's own headers:
+
+```sh
+pass-margin onboard --cfs EPS_HK_TLM_MID --build build --folder apps
+```
+
+It ran in cFS 7 on Linux with a made-up satellite (`onboard/cfs-trial/run.sh`), kept what it learned through a processor reset, and has not run on a flight computer.
+
 ## Run a ground station
 
 The [Python library](python/) does the same without anyone at the desk. It lists the next passes, points a rotator, corrects a receiver for Doppler through Hamlib, records each pass, reads the frames in it, checks the readings for faults, corrects the orbit from what it heard and uses that on the next pass.

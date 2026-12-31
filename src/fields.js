@@ -1,7 +1,7 @@
 // Turns the bytes of a frame into named readings, with the C struct from the satellite's own flight code as the description.
 // The same rules as python/pass_margin/fields.py, and the tests compare both with what gcc does.
 
-const FIXED = { u8: ['u', 1], u16: ['u', 2], u32: ['u', 4], u64: ['u', 8], s8: ['i', 1], s16: ['i', 2], s32: ['i', 4], s64: ['i', 8], bool: ['b', 1], _Bool: ['b', 1], float: ['f', 4], float32_t: ['f', 4], float64_t: ['f', 8], byte: ['u', 1] };
+const FIXED = { u8: ['u', 1], u16: ['u', 2], u32: ['u', 4], u64: ['u', 8], s8: ['i', 1], s16: ['i', 2], s32: ['i', 4], s64: ['i', 8], bool: ['b', 1], _Bool: ['b', 1], float: ['f', 4], float32_t: ['f', 4], float64_t: ['f', 8], byte: ['u', 1], uint8: ['u', 1], uint16: ['u', 2], uint32: ['u', 4], uint64: ['u', 8], int8: ['i', 1], int16: ['i', 2], int32: ['i', 4], int64: ['i', 8] }; // the last eight are the names in NASA's cFS
 for (const u of ['u', '']) for (const n of [8, 16, 32, 64]) FIXED[`${u}int${n}_t`] = [u || 'i', n / 8];
 for (const u of ['u', '']) for (const n of [8, 64]) for (const w of ['least', 'fast']) FIXED[`${u}int_${w}${n}_t`] = [u || 'i', n / 8];
 /** What the chip decides: bytes in int, long and double, the widest alignment, and if an enum takes as few bytes as it can. */
