@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pass-margin"
-version = "0.10.0"
+version = "0.11.0"
 description = "Which satellites a ground station will hear next, with rotator and Doppler control through Hamlib"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -19,4 +19,4 @@ pass-margin = "pass_margin.cli:main"
 
 [tool.setuptools]
 packages = ["pass_margin"]
-package-data = { pass_margin = ["satellites.json", "radios.json", "watch.h"] }
+package-data = { pass_margin = ["satellites.json", "radios.json", "watch.h", "cfs/fault_watch/CMakeLists.txt", "cfs/fault_watch/fsw/*/*", "cfs/fault_watch/README.md"] }

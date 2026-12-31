@@ -106,6 +106,8 @@ pass-margin onboard beacon.h                                   # beacon_watch.h 
 pass-margin onboard beacon.h --only battery_voltage temp       # only these readings
 ```
 
+For NASA's core Flight System it makes a whole app, [Fault Watch](pass_margin/cfs/fault_watch/), and fills in its table: `pass-margin onboard --cfs EPS_HK_TLM_MID --build build --folder apps`.
+
 How to call it, and how often it is right, is [here](../README.md#find-faults-on-the-satellite-itself).
 
 ## Name the satellite in a recording

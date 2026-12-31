@@ -56,6 +56,21 @@ def _walk(t, path=""):
             yield called, m, why
 
 
+def choose(found, only):
+    """({name: member}, {name: why}) of what to watch and what is left out, from (name, member, why) of every value."""
+    chosen, left = {}, {}
+    for called, member, why in found:
+        plain = re.sub(r"\[\d+\]", "", called)
+        asked = any(p in (called, plain) or fnmatch.fnmatchcase(plain, p) or plain.startswith(p + ".") for p in only)
+        if only and not asked:
+            left[called] = "not asked for"
+        elif why and (called not in only and plain not in only or why.startswith(("text", "it is a union"))):
+            left[called] = why
+        else:
+            chosen[called] = member
+    return chosen, left
+
+
 def memory(k):
     """Bytes of a watch_t for k readings."""
     state = -(-(34 + k) // 4) * 4 + 4 * (k * (k + 1) // 2 + k * k + 21 * k)
@@ -69,16 +84,9 @@ def onboard(header, include=None, name=None, only=(), target="arm"):
         raise LayoutError(f"There is no struct {name} in this")
     if len(found) > 1:
         raise LayoutError("Say which struct with --struct-name: " + ", ".join(t.name for t in found))
-    t, fields, left = found[0], [], {}
-    for called, _, why in _walk(t):
-        plain = re.sub(r"\[\d+\]", "", called)
-        asked = any(p in (called, plain) or fnmatch.fnmatchcase(plain, p) or plain.startswith(p + ".") for p in only)
-        if only and not asked:
-            left[called] = "not asked for"
-        elif why and (called not in only and plain not in only or why.startswith(("text", "it is a union"))):
-            left[called] = why
-        else:
-            fields.append(called)
+    t = found[0]
+    chosen, left = choose(_walk(t), only)
+    fields = list(chosen)
     if len(fields) < 2:
         raise LayoutError("This needs at least two measurements, to judge one by the other")
     short = re.sub(r"_t$", "", t.name)

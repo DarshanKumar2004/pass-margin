@@ -1,0 +1,21 @@
+#ifndef FAULT_WATCH_EVENTIDS_H
+#define FAULT_WATCH_EVENTIDS_H
+
+#define FAULT_WATCH_INIT_INF_EID    1
+#define FAULT_WATCH_INIT_ERR_EID    2
+#define FAULT_WATCH_NOOP_INF_EID    3
+#define FAULT_WATCH_RESET_INF_EID   4
+#define FAULT_WATCH_RELEARN_INF_EID 5
+#define FAULT_WATCH_IGNORE_INF_EID  6
+#define FAULT_WATCH_IGNORE_ERR_EID  7
+#define FAULT_WATCH_CC_ERR_EID      8
+#define FAULT_WATCH_LEN_ERR_EID     9
+#define FAULT_WATCH_PIPE_ERR_EID    10
+#define FAULT_WATCH_TABLE_INF_EID   11
+#define FAULT_WATCH_TABLE_ERR_EID   12
+#define FAULT_WATCH_SHORT_ERR_EID   13
+#define FAULT_WATCH_PHASE_INF_EID   14
+#define FAULT_WATCH_FAULT_EID       20 /* a reading went wrong: act on this one */
+#define FAULT_WATCH_CLEAR_EID       21 /* everything fits again */
+
+#endif

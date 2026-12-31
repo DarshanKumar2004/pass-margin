@@ -1,0 +1,6 @@
+#ifndef BIRD_MSGIDS_H
+#define BIRD_MSGIDS_H
+#include "cfe_core_api_base_msgids.h"
+#define BIRD_EPS_HK_TLM_MID  CFE_PLATFORM_TLM_TOPICID_TO_MIDV(0xD4)
+#define BIRD_TEMP_HK_TLM_MID CFE_PLATFORM_TLM_TOPICID_TO_MIDV(0xD5)
+#endif
