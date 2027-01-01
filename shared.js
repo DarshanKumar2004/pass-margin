@@ -1,4 +1,5 @@
 // What the pages about recordings have in common: the place, the orbits and the waterfall picture.
+import { spareOrbits } from './src/spare.js';
 import { readPlace, readCities, searchCities } from './src/places.js';
 
 export const $ = id => document.getElementById(id);
@@ -47,7 +48,7 @@ const useful = text => { // internet satellites are most of the list and never h
   const [head, ...rows] = text.trim().split(/\r?\n/);
   return [head, ...rows.filter(r => !/^"?(STARLINK|ONEWEB|KUIPER|QIANFAN|HULIANWANG)/i.test(r))].join('\n');
 };
-const shipped = () => fetch('active.tle').then(r => { if (!r.ok) throw new Error('The orbits did not load. Check your connection and try again.'); return r.text(); });
+const shipped = () => spareOrbits('active.tle');
 export async function orbits() {
   if (orbitText) return orbitText;
   const old = store.get('pass-margin-active');

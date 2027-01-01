@@ -1,6 +1,7 @@
 import { ANTENNAS, PLACES, MODE_NAMES, readOrbit, plannedOrbit, plan, runPass, upgrades, look, budget } from './src/index.js';
 import { readPlace, readCities, searchCities } from './src/places.js';
 import { passEvent } from './src/calendar.js';
+import { spareOrbits } from './src/spare.js';
 import { receive } from './handoff.js';
 
 const $ = id => document.getElementById(id);
@@ -69,11 +70,11 @@ const CACHE_HOURS = 6; // CelesTrak asks for no more than one download per updat
 // Orbits that ship with the page, for when CelesTrak refuses or cannot be reached. It refuses a second download from one network within 2 hours.
 let shipped;
 const spare = async norad => {
-  shipped ||= fetch('orbits.csv').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => t.trim().split(/\r?\n/)).catch(() => []);
+  shipped ||= spareOrbits('orbits.csv').then(t => t.trim().split(/\r?\n/)).catch(() => []);
   const [head, ...rows] = await shipped, id = head?.split(',').indexOf('NORAD_CAT_ID'), row = rows.find(r => +r.split(',')[id] === norad);
   if (row) return { text: `${head}\n${row}` };
   // the longer list that the pages about recordings use
-  const lines = await fetch('active.tle').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(x => x.split(/\r?\n/)).catch(() => []);
+  const lines = await spareOrbits('active.tle').then(x => x.split(/\r?\n/)).catch(() => []);
   const at = lines.findIndex(l => l.startsWith('1 ') && +l.slice(2, 7) === norad);
   return at > 0 ? { text: lines.slice(at - 1, at + 2).join('\n') } : null;
 };
